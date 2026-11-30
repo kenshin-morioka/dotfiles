@@ -10,6 +10,12 @@ Windows では WSL2 の Ubuntu を Linux 環境として使う。zsh・tmux・Ne
 wsl --install -d Ubuntu
 ```
 
+インストールが 0% から進まないときは、Microsoft Store を経由しない `--web-download` を付ける。
+
+```powershell
+wsl --install -d Ubuntu --web-download
+```
+
 再起動後、Ubuntu を起動して初回ユーザーを作る。
 
 ### 2. WSL (Ubuntu) 内
