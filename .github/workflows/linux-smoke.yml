@@ -1,0 +1,103 @@
+# Ubuntu ランナーで Linux (WSL2 と同じ構成) の smoke test を行う
+# macOS 専用の設定が Linux に漏れていないこと (リンク・Brewfile・各設定ファイルの構文) を確認する
+name: linux-smoke
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - mise.toml
+      - mise/**
+      - symlinks.txt
+      - homebrew/Brewfile
+      - scripts/**
+      - ssh/**
+      - tmux/**
+      - zsh/**
+      - .github/workflows/linux-smoke.yml
+  pull_request:
+    paths:
+      - mise.toml
+      - mise/**
+      - symlinks.txt
+      - homebrew/Brewfile
+      - scripts/**
+      - ssh/**
+      - tmux/**
+      - zsh/**
+      - .github/workflows/linux-smoke.yml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y zsh tmux
+          brew install mise
+
+      - name: Trust mise config
+        run: mise trust --all
+
+      - name: Platform detection
+        run: test "$(scripts/platform.sh)" = linux
+
+      - name: Run mise run link
+        run: mise run link
+
+      - name: Verify symlinks
+        run: |
+          set -euo pipefail
+          for dst in .zshrc .zshenv .config/nvim .config/starship.toml .config/tmux/tmux.conf .config/mise .cowsay .gitconfig; do
+            [ -L "$HOME/$dst" ] || { echo "NG: $dst はシンボリックリンクではありません"; exit 1; }
+            [ -e "$HOME/$dst" ] || { echo "NG: $dst のリンク先が存在しません"; exit 1; }
+            echo "OK: $dst"
+          done
+          # macOS 専用のリンクが作られていないこと
+          for dst in .config/wezterm .config/flipper .config/github-copilot; do
+            if [ -e "$HOME/$dst" ] || [ -L "$HOME/$dst" ]; then
+              echo "NG: $dst は macOS 専用です"
+              exit 1
+            fi
+          done
+
+      - name: Verify unlink
+        run: |
+          set -euo pipefail
+          mise run unlink
+          [ ! -L "$HOME/.zshrc" ] || { echo "NG: unlink 後も .zshrc が残っています"; exit 1; }
+
+      - name: Brewfile has no cask on Linux
+        run: |
+          set -euo pipefail
+          brew bundle list --file=homebrew/Brewfile > /dev/null
+          casks=$(brew bundle list --cask --file=homebrew/Brewfile)
+          [ -z "$casks" ] || { echo "NG: Linux に cask があります: $casks"; exit 1; }
+          brew bundle list --formula --file=homebrew/Brewfile | grep -qx terminal-notifier && { echo "NG: terminal-notifier は macOS 専用です"; exit 1; } || true
+
+      - name: Config syntax
+        run: |
+          set -euo pipefail
+          zsh -n zsh/.zshrc
+          zsh -n zsh/.zshenv
+          # UseKeychain は IgnoreUnknown で無視され、Linux の OpenSSH でエラーにならない
+          ssh -G -F ssh/config example.com > /dev/null
+          # tmux.conf の if-shell を含めて読み込めること (TPM 未導入の run は失敗しても無視する)
+          tmux -L smoke -f tmux/tmux.conf start-server \; list-keys -T copy-mode-vi | grep -E ' y '
+          tmux -L smoke kill-server || true
+
+      - name: Homebrew detection in .zshrc
+        run: |
+          set -euo pipefail
+          zsh -c 'source <(sed -n "/^for brew_bin/,/^export COWPATH/p" zsh/.zshrc); test "$HOMEBREW_PREFIX" = /home/linuxbrew/.linuxbrew; echo "$COWPATH"'

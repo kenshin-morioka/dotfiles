@@ -1,13 +1,14 @@
 # シンボリックリンク定義 (mise run link / unlink が参照)
 # 書式: <リンク先 ($HOME からの相対パス)>:<元ファイル (リポジトリルートからの相対パス)>
 # 元ファイル末尾が `*` の行は配下の各エントリを個別にリンクする (リンク先側の `*` が各エントリ名に置き換わる)
+# [macos] [linux] [wsl] の見出し行以降は、そのプラットフォームでだけリンクする (次の見出しまで有効。見出しが無い先頭部分は全環境共通)
+#   macos: macOS / linux: WSL を含む Linux 全般 / wsl: WSL のみ
 .zshrc:zsh/.zshrc
 .zshrc.local:zsh/.zshrc.local
 .zshenv:zsh/.zshenv
 .zprofile:zsh/.zprofile
 .config/nvim:nvim
 .config/starship.toml:starship.toml
-.config/wezterm:wezterm
 .config/tmux/tmux.conf:tmux/tmux.conf
 .config/mise:mise
 .config/atuin:atuin
@@ -33,11 +34,16 @@
 .codex/dotfiles.config.toml:agents/codex/dotfiles.config.toml
 .claude/skills/*:agents/skills/*
 .agents/skills/*:agents/skills/*
-.config/flipper:flipper
-.config/github-copilot:github-copilot
 .cowsay:cowsay
 # Claude Code のユーザー設定 (MCP サーバー・OAuth 等)。機密を含むため .gitignore 対象。各マシンで ~/.claude.json を claude.json に移してから link する
 .claude.json:claude.json
 .gitconfig:git/.gitconfig
 .gitconfig.local:git/.gitconfig.local
 .ssh/config:ssh/config
+
+# --------------------------------------
+# macOS 専用 (WSL では WezTerm は Windows 側で動くため、設定は windows/setup.ps1 が環境変数で参照する)
+[macos]
+.config/wezterm:wezterm
+.config/flipper:flipper
+.config/github-copilot:github-copilot

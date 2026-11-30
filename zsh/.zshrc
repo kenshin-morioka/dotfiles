@@ -3,7 +3,7 @@
 # 環境変数
 # ====================
 # PATH は非対話シェルでも通るよう zsh/.zshenv に集約している
-export COWPATH="$HOME/.cowsay/cows:/opt/homebrew/opt/cowsay/share/cowsay/cows"
+# COWPATH は Homebrew の prefix が決まる brew shellenv の後で設定する (Tools & Environment 節)
 
 # ====================
 # Basic Settings
@@ -14,7 +14,12 @@ limit coredumpsize 0
 # ====================
 # Tools & Environment
 # ====================
-eval "$(/opt/homebrew/bin/brew shellenv)"
+# Homebrew の場所は macOS (Apple Silicon) と Linuxbrew で異なる
+for brew_bin in /opt/homebrew/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+  [[ -x "$brew_bin" ]] && eval "$("$brew_bin" shellenv)" && break
+done
+unset brew_bin
+export COWPATH="$HOME/.cowsay/cows:${HOMEBREW_PREFIX}/opt/cowsay/share/cowsay/cows"
 eval "$(mise activate zsh)"
 eval "$(direnv hook zsh)"
 eval "$(starship init zsh)"

@@ -8,6 +8,9 @@ bun = "1.3.12"
 # 認証のバグを避けるため 1.5.0 に固定
 "pypi:mcp-proxy-for-aws" = "1.5.0"
 tflint = "0.64.0"
+# macOS は Homebrew cask で入るため、cask の無い Linux (WSL 含む) でのみ mise で入れる
+"npm:@anthropic-ai/claude-code" = { version = "latest", os = ["linux"] }
+"npm:@openai/codex" = { version = "latest", os = ["linux"] }
 
 [settings]
 idiomatic_version_file_enable_tools = ["ruby", "node"]

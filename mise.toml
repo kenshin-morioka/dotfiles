@@ -14,11 +14,16 @@ shell = "bash -c"
 quiet = true
 run = '''
 set -euo pipefail
-echo "🚀 セットアップを開始します..."
-# Homebrew は前提条件。未インストールなら明確に案内して中断する（自動インストールはしない）
+platform=$("$MISE_PROJECT_ROOT/scripts/platform.sh")
+echo "🚀 セットアップを開始します... ($platform)"
+# Homebrew (Linux では Linuxbrew) は前提条件。未インストールなら明確に案内して中断する（自動インストールはしない）
 if ! command -v brew >/dev/null 2>&1; then
   echo "❌ Homebrew がインストールされていません"
-  echo "   以下を実行してから再度 mise run setup を実行してください:"
+  if [ "$platform" != macos ]; then
+    echo "   Linuxbrew の前提パッケージを先に入れてください (docs/WINDOWS.md 参照):"
+    echo "   sudo apt install -y build-essential procps curl file git zsh locales"
+  fi
+  echo "   以下を実行してから再度 mise run setup を実行してください (Linux ではインストーラが表示する shellenv の設定も必要です):"
   echo '   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
   exit 1
 fi
@@ -30,8 +35,12 @@ git -C "$MISE_PROJECT_ROOT" config submodule.recurse true
 # 雛形から生成する git 追跡外ファイルは、link より先に作っておく (無いと link で skip される)
 mise run codex-init
 mise run link
-mise run macos-defaults
-mise run macos-app
+if [ "$platform" = macos ]; then
+  mise run macos-defaults
+  mise run macos-app
+else
+  mise run linux-check
+fi
 # fzf キーバインド: install スクリプトは ~/.fzf.zsh を同内容で再生成するだけなので再実行しても安全（冪等）。
 # --no-update-rc により rc ファイルへの追記を抑止する（.zshrc はリポジトリへのシンボリックリンクのため、書き換えられると差分が発生する）。
 echo "🔑 fzf キーバインドをセットアップ中..."
@@ -47,6 +56,11 @@ mise install tflint
 # aws-mcp が shim (~/.local/share/mise/shims/mcp-proxy-for-aws) を参照するため、同様に明示的にインストールする
 echo "🔧 mcp-proxy-for-aws をインストール中..."
 mise install "pypi:mcp-proxy-for-aws"
+# macOS では Homebrew cask で入る claude-code / codex を、Linux では mise (mise/config.toml の os = ["linux"]) で入れる
+if [ "$platform" != macos ]; then
+  echo "🔧 claude-code / codex をインストール中..."
+  mise install node "npm:@anthropic-ai/claude-code" "npm:@openai/codex"
+fi
 # 警告や確認が他の出力に埋もれないよう最後に実行する
 mise run brew-sync
 mise run brew-check
@@ -100,7 +114,8 @@ link_one() {
   ln -snf "$src" "$dst"
   echo "  リンク作成: $dst -> $src"
 }
-grep -Ev '^[[:space:]]*(#|$)' "$MISE_PROJECT_ROOT/symlinks.txt" | while IFS=: read -r dst src; do
+# 実行中のプラットフォームに該当する行だけを対象にする (scripts/list-symlinks.sh)
+"$MISE_PROJECT_ROOT/scripts/list-symlinks.sh" | while IFS=: read -r dst src; do
   dst="$HOME/$dst"
   src="$MISE_PROJECT_ROOT/$src"
   # 末尾 `*` は配下のエントリを個別にリンクする (symlinks.txt 冒頭のコメント参照)
@@ -132,7 +147,8 @@ quiet = true
 run = '''
 set -euo pipefail
 echo "❌ シンボリックリンクを削除中..."
-grep -Ev '^[[:space:]]*(#|$)' "$MISE_PROJECT_ROOT/symlinks.txt" | while IFS=: read -r dst src; do
+# 実行中のプラットフォームに該当する行だけを対象にする (scripts/list-symlinks.sh)
+"$MISE_PROJECT_ROOT/scripts/list-symlinks.sh" | while IFS=: read -r dst src; do
   dst="$HOME/$dst"
   src="$MISE_PROJECT_ROOT/$src"
   # 末尾 `*` の行はリンク先ディレクトリ内のうち、その行の元ディレクトリ配下の同名エントリを指すリンクだけを削除する
@@ -193,7 +209,9 @@ fi
 # deprecated / disabled なパッケージは配布終了 (予定) で、新規インストールが失敗しうる
 status_filter='"\(.name // .token) (\(if .disabled then "disabled" else "deprecated" end): \(.disable_reason // .deprecation_reason // "理由不明"))"'
 formulae=$(brew bundle list --formula --file="$brewfile")
-casks=$(brew bundle list --cask --file="$brewfile")
+# cask は macOS 専用 (Linuxbrew には無い)
+casks=""
+[ "$(uname -s)" != Darwin ] || casks=$(brew bundle list --cask --file="$brewfile")
 # パイプラインやコマンド置換の中では brew info の失敗で止まらず、チェックが素通りするため個別に代入する
 formula_info='{"formulae":[],"casks":[]}'
 cask_info='{"formulae":[],"casks":[]}'
@@ -201,7 +219,7 @@ cask_info='{"formulae":[],"casks":[]}'
 [ -z "$formulae" ] || formula_info=$(brew info --json=v2 --formula $formulae)
 # shellcheck disable=SC2086
 [ -z "$casks" ] || cask_info=$(brew info --json=v2 --cask $casks)
-deprecated=$(printf '%s\n' "$formula_info" "$cask_info" | jq -r "(.formulae + .casks)[] | select(.deprecated or .disabled) | $status_filter")
+deprecated=$(printf '%s\n' "$formula_info" "$cask_info" | jq -r "(.formulae + (.casks // []))[] | select(.deprecated or .disabled) | $status_filter")
 if [ -n "$deprecated" ]; then
   echo "❌ Brewfile に配布終了 (予定) のパッケージがあります。代替へ移行してください:"
   echo "$deprecated" | sed 's/^/   /'
@@ -211,14 +229,15 @@ fi
 # Brewfile 外の残留物は、このマシンでだけ動いて新規マシンで再現しない状態の原因になる
 extra_taps=$(comm -23 <(brew tap | grep -v '^homebrew/' | sort) <(echo "$taps" | sort))
 extra_formulae=$(comm -23 <(brew list --formula --full-name --installed-on-request | sort) <(echo "$formulae" | sort))
-extra_casks=$(comm -23 <(brew list --cask | sort) <(echo "$casks" | sort))
+extra_casks=""
+[ "$(uname -s)" != Darwin ] || extra_casks=$(comm -23 <(brew list --cask | sort) <(echo "$casks" | sort))
 if [ -n "$extra_taps$extra_formulae$extra_casks" ]; then
   echo "⚠️  Brewfile にないパッケージがインストールされています (不要なら brew bundle cleanup --force --file=$brewfile で削除、必要なら mise run brew-sync で追記):"
   [ -z "$extra_taps" ] || echo "$extra_taps" | sed 's/^/   tap  /'
   [ -z "$extra_formulae" ] || echo "$extra_formulae" | sed 's/^/   brew /'
   [ -z "$extra_casks" ] || echo "$extra_casks" | sed 's/^/   cask /'
 fi
-installed_deprecated=$(brew info --installed --json=v2 | jq -r "(.formulae + .casks)[] | select(.deprecated or .disabled) | $status_filter")
+installed_deprecated=$(brew info --installed --json=v2 | jq -r "(.formulae + (.casks // []))[] | select(.deprecated or .disabled) | $status_filter")
 if [ -n "$installed_deprecated" ]; then
   echo "⚠️  配布終了 (予定) のパッケージがインストールされています:"
   echo "$installed_deprecated" | sed 's/^/   /'
@@ -257,6 +276,10 @@ run = '''
 set -euo pipefail
 brewfile="$MISE_PROJECT_ROOT/homebrew/Brewfile"
 pkg="$usage_pkg"
+if [ "$(uname -s)" != Darwin ]; then
+  echo "❌ cask は macOS 専用です"
+  exit 1
+fi
 if grep -q "^cask \"$pkg\"" "$brewfile"; then
   echo "⚠️  $pkg は既にBrewfileに存在します"
 else
@@ -277,8 +300,8 @@ brewfile="$MISE_PROJECT_ROOT/homebrew/Brewfile"
 # 非公式 tap のパッケージは新規マシンで trust 必須で失敗するため対象外にする
 new_formulae=$(comm -23 <(brew list --formula --full-name --installed-on-request | grep -v / | sort) <(brew bundle list --formula --file="$brewfile" | sort))
 new_casks=$(comm -23 \
-  <(brew info --installed --json=v2 | jq -r '.casks[] | select(.tap == "homebrew/cask") | .token' | sort) \
-  <(brew bundle list --cask --file="$brewfile" | sort))
+  <(brew info --installed --json=v2 | jq -r '(.casks // [])[] | select(.tap == "homebrew/cask") | .token' | sort) \
+  <([ "$(uname -s)" = Darwin ] && brew bundle list --cask --file="$brewfile" | sort))
 if [ -z "$new_formulae$new_casks" ]; then
   echo "✅ Brewfile とインストール済みパッケージに差分はありません"
   exit 0
@@ -366,6 +389,10 @@ shell = "bash -c"
 quiet = true
 run = '''
 set -euo pipefail
+if [ "$(uname -s)" != Darwin ]; then
+  echo "❌ macOS 専用のタスクです"
+  exit 1
+fi
 app_name="OpenInNeovim"
 app_dst="$HOME/Applications/$app_name.app"
 app_src="$MISE_PROJECT_ROOT/macos/$app_name.applescript"
@@ -402,6 +429,29 @@ echo "   Finder で対象ファイルを右クリック → 情報を見る → 
 description = "macOS の defaults を適用 (WezTerm の PressAndHold 無効化等)"
 quiet = true
 run = 'bash "$MISE_PROJECT_ROOT/macos/defaults.sh"'
+
+[tasks.linux-check]
+# setup の内部ステップ (単体で使う場面がないため一覧から隠す)
+hide = true
+description = "Linux / WSL の前提 (zsh・ロケール・Windows 側クリップボード連携) を確認して警告する"
+shell = "bash -c"
+quiet = true
+run = '''
+set -euo pipefail
+warn() { echo "⚠️  $1"; }
+command -v zsh >/dev/null 2>&1 || warn "zsh がありません: sudo apt install -y zsh"
+case "${SHELL:-}" in
+  */zsh) ;;
+  *) warn "ログインシェルが zsh ではありません: chsh -s \"$(command -v zsh || echo /usr/bin/zsh)\"" ;;
+esac
+# zsh/.zshenv が LC_ALL=en_US.UTF-8 を指定するため、未生成だと警告が出る
+locale -a 2>/dev/null | grep -Ei '^en_US\.utf-?8$' >/dev/null || warn "en_US.UTF-8 ロケールがありません: sudo locale-gen en_US.UTF-8"
+if [ "$("$MISE_PROJECT_ROOT/scripts/platform.sh")" = wsl ]; then
+  # tmux のコピーと Neovim のクリップボードが Windows 側のクリップボードを使うために必要
+  command -v win32yank.exe >/dev/null 2>&1 || warn "win32yank.exe がありません。Windows 側で windows/setup.ps1 を実行してください"
+fi
+echo "✅ Linux の前提を確認しました"
+'''
 
 [tasks.codex-init]
 # setup の内部ステップ (単体で使う場面がないため一覧から隠す)
