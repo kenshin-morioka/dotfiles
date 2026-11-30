@@ -79,7 +79,7 @@ WSL 内で `command -v win32yank.exe` が見つからないときは、PowerShel
 | `claude-code` / `codex` | macOS は cask、Linux は `mise/config.toml` の `os = ["linux"]` |
 | シンボリックリンク | `symlinks.txt` の `[macos]` `[linux]` `[wsl]` 見出し以降をその OS でのみ作成 |
 | セットアップ手順 | `mise run setup` が `scripts/platform.sh` (macos / wsl / linux) で分岐。`macos-defaults` `macos-app` は macOS のみ |
-| zsh・ssh・tmux | `.zshrc` は Homebrew の場所を判定、`ssh/config` は `IgnoreUnknown UseKeychain`、`tmux.conf` は `pbcopy` / `win32yank.exe` を判定 |
+| zsh・ssh・tmux | `.zshrc` は Homebrew の場所を判定、`ssh/config` は `IgnoreUnknown UseKeychain`、`tmux.conf` は `pbcopy` / `win32yank.exe` を判定、`.zshrc` は WSL のときだけ OSC 7 で WezTerm にカレントディレクトリを通知 |
 | WezTerm | `wezterm.lua` が Windows のときだけ WSL を既定ドメインにする |
 | Windows 側のアプリ | `windows/` に隔離 (macOS では参照されない) |
 

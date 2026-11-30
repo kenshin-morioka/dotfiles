@@ -293,6 +293,17 @@ export FZF_ALT_C_COMMAND='fd --type d --hidden --follow --exclude .git'
 autoload -Uz chpwd_recent_dirs cdr add-zsh-hook
 add-zsh-hook chpwd chpwd_recent_dirs
 
+# WSL: WezTerm が新規タブ・分割で現在のディレクトリを引き継げるよう、プロンプトごとに OSC 7 で通知する。
+# 通知が無いと Windows 側のディレクトリ (/mnt/c/...) で開き、starship の走査もタイムアウトする。
+# ホスト名は localhost にする ($(hostname) では WSL のパスとして解釈されず / で開いた)
+if [[ -n "$WSL_DISTRO_NAME" ]]; then
+  function osc7-cwd() {
+    # shellcheck disable=SC1003
+    printf '\033]7;file://localhost%s\033\\' "${PWD// /%20}"
+  }
+  add-zsh-hook precmd osc7-cwd
+fi
+
 # shellcheck disable=SC2153
 function fzf-get-destination-from-cdr() {
   cdr -l |
