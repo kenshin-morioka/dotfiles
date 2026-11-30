@@ -54,7 +54,7 @@ powershell -ExecutionPolicy Bypass -File \\wsl.localhost\Ubuntu\home\<ユーザ�
 
 `windows/winget.json` のアプリを入れ、WezTerm が WSL 内の `wezterm/wezterm.lua` を読むよう環境変数 `WEZTERM_CONFIG_FILE` を設定する。実行後に WezTerm を完全に終了して起動し直し、WSL のホーム (`/home/<ユーザー名>`) で開くことを確認する。
 
-WSL 内で `command -v win32yank.exe` が見つからないときは、PowerShell で `wsl --shutdown` してから WSL を開き直す (Windows 側の PATH は WSL の起動時に取り込まれる)。
+WSL 内で `command -v win32yank.exe` が見つからないときは、PowerShell で `wsl --shutdown` してから WSL を開き直す (Windows 側の PATH は WSL の起動時に取り込まれる)。`wsl --shutdown` は実行中の**すべての WSL ディストリビューション**を終了するため、実行前に作業を保存し、他の処理を止めておく。
 
 ## つまずきやすい点
 
@@ -62,7 +62,7 @@ WSL 内で `command -v win32yank.exe` が見つからないときは、PowerShel
 | ---- | ---- |
 | `sudo` のパスワードが通らない | Windows のパスワードではなく、Ubuntu の初回起動で作ったもの。入力中は何も表示されない。忘れたら `wsl -d Ubuntu -u root` で入り `passwd <ユーザー名>` |
 | `wsl` で入った環境が違う | Ubuntu が複数あると既定 (`wsl -l -v` の `*`) に入る。`wsl --set-default Ubuntu` |
-| `wsl` が終了コード 1618 で失敗、setup 中に WSL が落ちた | 別のインストールが実行中 (WSL の自動更新と重なった可能性)。しばらく待つか Windows を再起動し、`wsl --update` のあと `mise run setup` を再実行 (冪等) |
+| `wsl` が終了コード 1618 で失敗、setup 中に WSL が落ちた | 別のインストールが実行中。Windows Update や Microsoft Store の更新が動いていないか確認し、終わってから Ubuntu を開き直して WSL 内で `mise run setup` を再実行 (冪等) |
 | 初回ログインで `zsh-newuser-install` が出る | `q` で抜ける (`0` や `2` は `~/.zshrc` が実ファイルになりリンクと衝突する)。`mise run setup` で `.zshrc` がリンクされる |
 | `mise: command not found` | `.zshrc` のリンク前は zsh が Linuxbrew の PATH を知らない。`eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"` を実行する |
 | `sheldon` が `Auth (-16)` で失敗し `abbr` が無い | `git/.gitconfig` が https を SSH に書き換え、sheldon は ssh-agent で認証する。`eval "$(ssh-agent -s)"` → `ssh-add ~/.ssh/id_ed25519` → `sheldon lock --update` (初回だけ) |
