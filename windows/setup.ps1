@@ -24,9 +24,16 @@ if ($distros -notcontains $Distro) {
 }
 
 Write-Host "📦 Windows 側のアプリをインストール中 (windows/winget.json)..."
-winget import -i (Join-Path $PSScriptRoot "winget.json") --accept-package-agreements --accept-source-agreements --disable-interactivity
-if ($LASTEXITCODE -ne 0) {
-    Write-Warning "winget import が終了コード $LASTEXITCODE で終了しました。導入済みのパッケージによる警告の場合は無視できます"
+$wingetFile = Join-Path $PSScriptRoot "winget.json"
+winget import -i $wingetFile --accept-package-agreements --accept-source-agreements --disable-interactivity
+# 導入済みのパッケージでも winget import は非ゼロで終了しうるため、終了コードではなく実際に導入されているかで成否を判定する
+$packageIds = (Get-Content $wingetFile -Raw | ConvertFrom-Json).Sources.Packages.PackageIdentifier
+$missing = @($packageIds | Where-Object {
+    winget list --id $_ --exact --accept-source-agreements | Out-Null
+    $LASTEXITCODE -ne 0
+})
+if ($missing.Count -gt 0) {
+    throw "次のパッケージが導入されていません: $($missing -join ', ')"
 }
 
 # WezTerm の設定は WSL 内のリポジトリを直接参照する (シンボリックリンクは管理者権限か開発者モードが必要なため、環境変数で指す)
@@ -39,5 +46,7 @@ if (-not (Test-Path $configPath)) {
     Write-Warning "WezTerm の設定が見つかりません: $configPath (WSL 内で dotfiles を clone してから再実行してください)"
 }
 [Environment]::SetEnvironmentVariable("WEZTERM_CONFIG_FILE", $configPath, "User")
+# wezterm.lua が WSL ドメインの起動先に使う
+[Environment]::SetEnvironmentVariable("WEZTERM_WSL_DISTRO", $Distro, "User")
 Write-Host "✅ WEZTERM_CONFIG_FILE を設定しました: $configPath"
 Write-Host "   WezTerm は起動し直すと反映されます"

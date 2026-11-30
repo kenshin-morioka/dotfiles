@@ -45,6 +45,10 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y zsh tmux
+          # ランナーには Linuxbrew が入っているが PATH には無いため、このステップと後続ステップの両方に通す
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+          echo "/home/linuxbrew/.linuxbrew/sbin" >> "$GITHUB_PATH"
           brew install mise
 
       - name: Trust mise config
@@ -100,4 +104,4 @@ jobs:
       - name: Homebrew detection in .zshrc
         run: |
           set -euo pipefail
-          zsh -c 'source <(sed -n "/^for brew_bin/,/^export COWPATH/p" zsh/.zshrc); test "$HOMEBREW_PREFIX" = /home/linuxbrew/.linuxbrew; echo "$COWPATH"'
+          zsh -c 'source <(sed -n "/^for brew_bin/,/^export COWPATH/p" zsh/.zshrc); test "$HOMEBREW_PREFIX" = /home/linuxbrew/.linuxbrew || exit 1; echo "$COWPATH"'
