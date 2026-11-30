@@ -63,14 +63,14 @@ brew "pinact"
 brew "rustup"
 
 # Utilities
-brew "ffmpeg"
-brew "imagemagick"
-brew "poppler"
+brew "ffmpeg" if OS.mac?
+brew "imagemagick" if OS.mac?
+brew "poppler" if OS.mac?
 brew "sops"
 brew "terminal-notifier" if OS.mac?
 brew "tree-sitter-cli" # nvim-treesitter (main) のパーサービルドに必要
-brew "exiftool"
-brew "fdupes"
+brew "exiftool" if OS.mac?
+brew "fdupes" if OS.mac?
 brew "graphviz"
 brew "inframap"
 brew "ollama" if OS.mac? # WSL では Windows 側に入れる想定のため不要

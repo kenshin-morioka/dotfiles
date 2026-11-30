@@ -62,6 +62,6 @@ powershell -ExecutionPolicy Bypass -File \\wsl.localhost\Ubuntu\home\<ユーザ�
 
 ## 入れないもの・既知の制限
 
-- **Linux で入れないもの**: `bash`・`coreutils` (標準で足りる)、`ollama` (Windows 側に入れる想定)、`terminal-notifier`、`1password-cli`、`session-manager-plugin` (必要なら手動で入れる)
+- **Linux で入れないもの**: `bash`・`coreutils` (標準で足りる)、`ollama` (Windows 側に入れる想定)、`ffmpeg`・`imagemagick`・`poppler`・`exiftool`・`fdupes`、`terminal-notifier`、`1password-cli`、`session-manager-plugin` (必要なら手動で入れる)
 - **`wezterm cli` を使う機能**: `tma`、`claude-worktree-resume-all`、Neovim の `<leader>mp` は WSL 内から Windows の WezTerm を操作できないため動かない可能性が高い
 - **WezTerm の `Ctrl+hjkl`**: WSL ドメインでは前面プロセス名で tmux を判定できず、tmux 内でもペイン移動が WezTerm 側になる可能性がある (推測。未検証)
