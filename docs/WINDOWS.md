@@ -30,12 +30,18 @@ chsh -s "$(command -v zsh)"
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 
-# clone (agents は非公開 submodule のため、先に GitHub への SSH 認証を済ませておく)
+# GitHub の SSH 鍵 (agents は非公開 submodule のため clone 前に必要)
+ssh-keygen -t ed25519
+cat ~/.ssh/id_ed25519.pub   # GitHub の Settings → SSH and GPG keys に登録する
+ssh -T git@github.com
+
+# clone
 git clone git@github.com:kenshin-morioka/dotfiles.git ~/src/github.com/kenshin-morioka/dotfiles
 cd ~/src/github.com/kenshin-morioka/dotfiles
 brew install mise
 mise trust --all
 mise run setup
+exec zsh   # 初回はプラグイン取得が終わるまで待つ (Ctrl+C しない)
 ```
 
 リポジトリは必ず WSL 側 (`~/src`) に置く。`/mnt/c` 配下に置くと `git` や `node_modules` の操作が遅くなる。
@@ -47,6 +53,21 @@ powershell -ExecutionPolicy Bypass -File \\wsl.localhost\Ubuntu\home\<ユーザ�
 ```
 
 `windows/winget.json` のアプリを入れ、WezTerm が WSL 内の `wezterm/wezterm.lua` を読むよう環境変数 `WEZTERM_CONFIG_FILE` を設定する。実行後に WezTerm を起動し直す。
+
+## つまずきやすい点
+
+| 症状 | 原因と対処 |
+| ---- | ---- |
+| `sudo` のパスワードが通らない | Windows のパスワードではなく、Ubuntu の初回起動で作ったもの。入力中は何も表示されない。忘れたら `wsl -d Ubuntu -u root` で入り `passwd <ユーザー名>` |
+| `wsl` で入った環境が違う | Ubuntu が複数あると既定 (`wsl -l -v` の `*`) に入る。`wsl --set-default Ubuntu` |
+| `wsl` が終了コード 1618 で失敗、setup 中に WSL が落ちた | WSL の更新が他のインストールと重なっている。しばらく待つか Windows を再起動し、`wsl --update` のあと `mise run setup` を再実行 (冪等) |
+| 初回ログインで `zsh-newuser-install` が出る | `q` で抜ける (`0` や `2` は `~/.zshrc` が実ファイルになりリンクと衝突する)。`mise run setup` で `.zshrc` がリンクされる |
+| `mise: command not found` | `.zshrc` のリンク前は zsh が Linuxbrew の PATH を知らない。`eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"` を実行する |
+| `sheldon` が `Auth (-16)` で失敗し `abbr` が無い | `git/.gitconfig` が https を SSH に書き換え、sheldon は ssh-agent で認証する。`eval "$(ssh-agent -s)"` → `ssh-add ~/.ssh/id_ed25519` → `sheldon lock --update` (初回だけ) |
+| `ghq get` で `~/ghq` に clone された | リンク前は `ghq.root` が未設定。`agents` は `mise run setup` が submodule として取得するので `ghq get` しない |
+| `vim` で素の vim が開く | `.zshrc` を読む前のシェル。`exec zsh` で入り直す |
+| `mise run nvim-update` が git の ID 未設定で失敗 | `nvim-update` は commit と push まで行うため WSL では使わない。WSL で commit するなら `~/.gitconfig.local` に `[user]` の `name` / `email` を書く |
+| nvim の `smart-splits` の backends 警告 | tmux の外では出るだけで無害 |
 
 ## OS ごとの出し分け
 
