@@ -8,12 +8,14 @@ on:
     paths:
       - mise.toml
       - symlinks.txt
+      - scripts/**
       - homebrew/Brewfile
       - .github/workflows/macos-smoke.yml
   pull_request:
     paths:
       - mise.toml
       - symlinks.txt
+      - scripts/**
       - homebrew/Brewfile
       - .github/workflows/macos-smoke.yml
 

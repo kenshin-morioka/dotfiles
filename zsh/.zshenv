@@ -4,7 +4,8 @@ export GOPATH="${HOME}/go"
 
 # PATH (非対話シェルでも通す必要があるものはここに集約する)
 export PATH="${HOME}/.local/bin:/usr/local/sbin:${GOPATH}/bin:${PATH}"
-export PATH="/Applications/WezTerm.app/Contents/MacOS:${PATH}"
+# WezTerm の CLI (macOS のみ。WSL では WezTerm は Windows 側で動く)
+[[ "$OSTYPE" == darwin* ]] && export PATH="/Applications/WezTerm.app/Contents/MacOS:${PATH}"
 export PATH="${HOME}/.cargo/bin:${PATH}"
 # Lean (elan 公式インストーラが lean / lake のプロキシを置く)
 export PATH="${HOME}/.elan/bin:${PATH}"

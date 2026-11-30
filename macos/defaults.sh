@@ -1,6 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 
+if [ "$(uname -s)" != Darwin ]; then
+  echo "❌ macOS 専用のスクリプトです" >&2
+  exit 1
+fi
+
 # macOS の defaults を適用するスクリプト。冪等なので何度実行してもよい。
 # NSGlobalDomain 系はアプリの再起動 (確実なのは再ログイン) 後に反映される。
 

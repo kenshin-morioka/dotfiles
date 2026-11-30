@@ -65,7 +65,8 @@ AI エージェントの設定はすべて `agents/` に置く。`agents/` は�
 - **全プロジェクト共通ルールを hook / permissions に移したとき** → `agents/hooks/` にスクリプトを置き、`agents/claude/settings.json` に登録する。`~/.codex/hooks.json`（git 追跡外）への登録手順は PR 本文に書く。Codex 側は登録後に `/hooks` で trust が必要
 - **新しいツール導入時** → 管理元は `docs/TOOLCHAIN.md` に従う。Homebrew 管理なら `homebrew/Brewfile` に追加（`mise run brew-add` 使用）、言語製のグローバル CLI なら `mise/config.toml` に `npm:` 等のバックエンドで追加する
 - **言語ランタイムのバージョン変更時** → `mise/config.toml` を更新する
-- **シンボリックリンク対象の追加・変更時** → `symlinks.txt` を更新する
+- **シンボリックリンク対象の追加・変更時** → `symlinks.txt` を更新する。特定 OS 専用のものは `[macos]` `[linux]` `[wsl]` 見出し以降に置く
+- **OS 固有の設定・ツールの追加時** → 他 OS に影響しないよう出し分ける（Brewfile は `if OS.mac?`、mise は `os = [...]`、シェルは `uname` / `scripts/platform.sh` で判定）。Windows ホスト側のものは `windows/` に置く（手順は `docs/WINDOWS.md`）
 - **zsh エイリアス・abbreviation 追加時** → `docs/CHEATSHEET.md` への記載を検討する
 - **Neovim プラグイン追加時** → `nvim/lua/extensions/` 配下に設定ファイルを作成し、キーバインドがあれば `docs/CHEATSHEET.md` に追記する
 

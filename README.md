@@ -28,6 +28,8 @@ Personal dotfiles configuration for macOS.
 | `flipper/`                | Flipper (mobile app debugger) settings                                         |
 | `cowsay/`                 | Custom cowsay cow files                                                        |
 | `macos/`                  | AppleScript source for macOS launcher .app                                     |
+| `windows/`                | Windows host side for WSL2 (winget packages, `setup.ps1`)                      |
+| `scripts/`                | Helper scripts (platform detection, OS-filtered symlink list, relink)          |
 | `ssh/`                    | SSH client config (generic settings only; hosts live in `~/.ssh/config.local`) |
 | `docs/`                   | Keybinding cheatsheet, toolchain policy, skills workflow                       |
 
@@ -44,6 +46,10 @@ Basically a single `mise run setup` does everything (idempotent — safe to re-r
    - Assign `~/Applications/OpenInNeovim.app` as the default opener via Finder → `Cmd+I` → "Open with" → "Change All...". If TCC prompts get annoying across folders (Desktop / Documents / etc.), add `OpenInNeovim.app` to System Settings → Privacy & Security → Full Disk Access.
 
 Each step can also be run individually (see Tasks below).
+
+### Windows (WSL2) / Linux
+
+Windows is supported through WSL2 (Ubuntu + Linuxbrew); see [docs/WINDOWS.md](docs/WINDOWS.md) (Japanese). The same `mise run setup` runs inside WSL, skipping macOS-only steps (`macos-defaults`, `macos-app`) and casks. Windows-only pieces (WezTerm via winget, clipboard bridge) live in `windows/` and never affect macOS.
 
 ## Tasks
 
@@ -93,6 +99,8 @@ Machine-specific settings live outside git: `~/.zshrc.local` (sourced at the end
 | `flipper/`                | Flipper（モバイルアプリデバッガ）設定                                      |
 | `cowsay/`                 | cowsay のカスタム cow ファイル                                             |
 | `macos/`                  | macOS 用ランチャー .app の AppleScript ソース                              |
+| `windows/`                | WSL2 用の Windows ホスト側設定（winget パッケージ・`setup.ps1`）           |
+| `scripts/`                | 補助スクリプト（OS 判定・OS 別リンク一覧・relink）                         |
 | `ssh/`                    | SSH クライアント設定（汎用設定のみ。ホスト定義は `~/.ssh/config.local`）   |
 | `docs/`                   | キーバインドチートシート・ツール管理方針・スキル運用                       |
 
@@ -147,6 +155,10 @@ mise run setup
 - Finder で対象ファイルを選択 → `Cmd+I` → 「このアプリケーションで開く」を `OpenInNeovim` に変更 → 「すべてを変更...」で拡張子ごとに固定。複数フォルダ (デスクトップ / 書類 等) で毎回 TCC プロンプトが出るのが煩わしい場合は、システム設定 → プライバシーとセキュリティ → フルディスクアクセスに `OpenInNeovim.app` を追加
 
 各ステップは `mise run brew` / `mise run link` のように個別にも実行できます（詳細は後述の「タスク一覧」参照）。
+
+### Windows (WSL2) / Linux
+
+Windows は WSL2 (Ubuntu + Linuxbrew) で動かします。手順は [docs/WINDOWS.md](docs/WINDOWS.md) を参照。WSL 内でも同じ `mise run setup` が動き、macOS 専用のステップ (`macos-defaults` / `macos-app`) と cask は自動でスキップされます。Windows 専用の設定 (winget での WezTerm 導入等) は `windows/` に隔離していて、macOS には影響しません。
 
 なお、`git/.gitconfig` は `merge.conflictstyle = zdiff3` を使用するため Git 2.35.0 以降を前提としています（Homebrew の git を使っていれば問題ありません）。
 
