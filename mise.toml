@@ -378,8 +378,7 @@ on_error() {
 }
 git switch -c "$branch"
 trap on_error ERR
-git add nvim/lazy-lock.json
-git commit -m "lazy update"
+git commit --only -m "lazy update" -- nvim/lazy-lock.json
 git push -u origin "$branch"
 gh pr create "${pr_args[@]}"
 trap - ERR
