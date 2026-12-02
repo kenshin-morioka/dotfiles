@@ -68,7 +68,7 @@ WSL 内で `command -v win32yank.exe` が見つからないときは、PowerShel
 | `sheldon` が `Auth (-16)` で失敗し `abbr` が無い | `git/.gitconfig` が https を SSH に書き換え、sheldon は ssh-agent で認証する。`eval "$(ssh-agent -s)"` → `ssh-add ~/.ssh/id_ed25519` → `sheldon lock --update` (初回だけ) |
 | `ghq get` で `~/ghq` に clone された | リンク前は `ghq.root` が未設定。`agents` は `mise run setup` が submodule として取得するので `ghq get` しない |
 | `vim` で素の vim が開く | `.zshrc` を読む前のシェル。`exec zsh` で入り直す |
-| `mise run nvim-update` が git の ID 未設定で失敗 | `nvim-update` は commit と push まで行うため WSL では使わない。WSL で commit するなら `~/.gitconfig.local` に `[user]` の `name` / `email` を書く |
+| `mise run nvim-update` が git の ID 未設定で失敗 | `nvim-update` は commit・push・PR 作成まで行うため WSL では使わない。WSL で commit するなら `~/.gitconfig.local` に `[user]` の `name` / `email` を書く |
 | nvim の `smart-splits` の backends 警告 | tmux の外では出るだけで無害 |
 
 ## OS ごとの出し分け

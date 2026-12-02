@@ -329,7 +329,7 @@ echo "✅ Brewfile に追記しました。必要ならグループ分けを整�
 # Neovim
 #
 [tasks.nvim-update]
-description = "Neovim プラグインを更新してコミット & push まで実行"
+description = "Neovim プラグインを更新して lazy-lock.json の PR を作成"
 shell = "bash -c"
 quiet = true
 run = '''
@@ -340,12 +340,17 @@ mise run lazy-commit
 '''
 
 [tasks.lazy-commit]
-description = "nvim/lazy-lock.json の変更だけをコミット & push"
+description = "nvim/lazy-lock.json の変更だけをコミットして PR を作成"
 shell = "bash -c"
 quiet = true
 run = '''
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"
+current_branch=$(git branch --show-current)
+if [ "$current_branch" != "main" ]; then
+  echo "❌ main ブランチで実行してください (現在: $current_branch)"
+  exit 1
+fi
 other_changes=$(git status --porcelain | grep -v 'nvim/lazy-lock.json' || true)
 if [ -n "$other_changes" ]; then
   echo "❌ lazy-lock.json 以外の変更があります:"
@@ -356,10 +361,17 @@ if git diff --quiet -- nvim/lazy-lock.json && git diff --cached --quiet -- nvim/
   echo "✅ lazy-lock.json に変更なし"
   exit 0
 fi
+branch="chore-lazy-update-$(date +%Y%m%d-%H%M%S)"
+git switch -c "$branch"
 git add nvim/lazy-lock.json
 git commit -m "lazy update"
-git push origin HEAD
-echo "✅ lazy update を push しました"
+git push -u origin "$branch"
+owner=$(git remote get-url origin | sed -E 's#^.*github\.com[:/]([^/]+)/.*$#\1#')
+GH_TOKEN=$(gh auth token --user "$owner")
+export GH_TOKEN
+gh pr create --base main --head "$branch" --title "lazy update" --body "nvim/lazy-lock.json を更新する"
+git switch main
+echo "✅ lazy update の PR を作成しました"
 '''
 
 # --------------------------------------
