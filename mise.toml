@@ -351,7 +351,7 @@ if [ "$current_branch" != "main" ]; then
   echo "❌ main ブランチで実行してください (現在: $current_branch)"
   exit 1
 fi
-other_changes=$(git status --porcelain | grep -v 'nvim/lazy-lock.json' || true)
+other_changes=$(git status --porcelain --ignore-submodules | grep -v 'nvim/lazy-lock.json' || true)
 if [ -n "$other_changes" ]; then
   echo "❌ lazy-lock.json 以外の変更があります:"
   echo "$other_changes"
