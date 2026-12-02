@@ -63,8 +63,8 @@ Windows is supported through WSL2 (Ubuntu + Linuxbrew); see [docs/WINDOWS.md](do
 | `mise run brew-add-cask xxx` | Add and install a cask |
 | `mise run brew-sync` | Append installed packages missing from Brewfile (after y/N confirmation; third-party tap packages are excluded) |
 | `mise run brew-check` | Detect deprecated packages / third-party taps in Brewfile and leftovers not in Brewfile |
-| `mise run nvim-update` | Run `:Lazy sync` headlessly and commit & push `lazy-lock.json` |
-| `mise run lazy-commit` | Commit & push `lazy-lock.json` only (after updating in nvim) |
+| `mise run nvim-update` | Run `:Lazy sync` headlessly and open a PR for `lazy-lock.json` (run on `main`) |
+| `mise run lazy-commit` | Commit `lazy-lock.json` only and open a PR (after updating in nvim; run on `main`) |
 | `mise run macos-app` | Build the Finder-double-click → Neovim launcher .app into `~/Applications` |
 | `mise run macos-defaults` | Apply macOS defaults (keyboard repeat, Finder, screenshots, .DS_Store, Dock, WezTerm press-and-hold) |
 
@@ -178,8 +178,8 @@ mise tasks  # 利用可能なタスク一覧を表示
 | `mise run brew-add-cask xxx` | Caskを追加・インストール |
 | `mise run brew-sync` | Brewfile にないインストール済みパッケージを y/N 確認のうえ追記（非公式 tap のパッケージは対象外） |
 | `mise run brew-check` | Brewfile の配布終了パッケージ・非公式 tap と、Brewfile 外の残留物を検出 |
-| `mise run nvim-update` | ヘッドレスで `:Lazy sync` を実行し `lazy-lock.json` をコミット & push |
-| `mise run lazy-commit` | nvim で更新後、`lazy-lock.json` のみをコミット & push |
+| `mise run nvim-update` | ヘッドレスで `:Lazy sync` を実行し `lazy-lock.json` の PR を作成（`main` で実行） |
+| `mise run lazy-commit` | nvim で更新後、`lazy-lock.json` のみをコミットして PR を作成（`main` で実行） |
 | `mise run macos-app` | Finder ダブルクリックで Neovim を開くランチャー .app を `~/Applications` に生成 |
 | `mise run macos-defaults` | macOS defaults を適用（キーリピート高速化 / Finder / スクリーンショット / .DS_Store 抑止 / Dock / WezTerm の press-and-hold 無効化） |
 
