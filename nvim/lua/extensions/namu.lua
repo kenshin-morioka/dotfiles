@@ -1,3 +1,4 @@
+-- namu.nvim: バッファ内のシンボル (関数・クラス等) を検索してジャンプする
 require('namu').setup {
   namu_symbols = {
     enable = true,

@@ -1,3 +1,4 @@
+-- nvim-ufo: treesitter / インデントを使ったコードの折りたたみ
 vim.o.foldcolumn = '1'
 vim.o.foldlevel = 99
 vim.o.foldlevelstart = 99

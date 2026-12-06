@@ -1,3 +1,4 @@
+-- telescope.nvim: ファイル・文字列などをあいまい検索するファジーファインダー
 local telescope = require 'telescope'
 
 telescope.setup {

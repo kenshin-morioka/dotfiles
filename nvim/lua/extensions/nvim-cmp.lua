@@ -1,3 +1,4 @@
+-- nvim-cmp: 入力補完 (LSP・バッファ・パス・スニペット等)
 local cmp = require 'cmp'
 local act = require 'extensions.nvim-cmp-actions'
 local luasnip = require 'luasnip'

@@ -1,3 +1,4 @@
+-- nvim-lint: 外部リンターを実行して結果を診断として表示する
 local lint = require('lint')
 
 -- ~/.config/nvim は dotfiles/nvim へのシンボリックリンクなので、realpath で実体に解決してから

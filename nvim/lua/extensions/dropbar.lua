@@ -1,3 +1,4 @@
+-- dropbar.nvim: ウィンドウ上部にファイルパスとシンボルのパンくずリストを表示する
 require('dropbar').setup {
   bar = {
     enable = function(buf, win, _)
