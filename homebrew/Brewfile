@@ -83,3 +83,4 @@ cask "wezterm@nightly" if OS.mac?
 brew "vite-plus"
 cask "1password-cli" if OS.mac?
 brew "leaf-markdown-viewer"
+cask "font-symbols-only-nerd-font" if OS.mac? # WezTerm 内蔵より新しい Nerd Font のアイコン用
