@@ -1,3 +1,4 @@
+-- gitsigns.nvim: サインカラムに Git の変更行を表示し、hunk 操作や blame を提供する
 require('gitsigns').setup {
   signs = {
     add          = { text = '▎' },

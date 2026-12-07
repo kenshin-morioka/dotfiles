@@ -1,3 +1,4 @@
+-- lazy.nvim: プラグイン一覧の定義とプラグインマネージャーの起動
 local plugins = {
   {
     'nvim-treesitter/nvim-treesitter',

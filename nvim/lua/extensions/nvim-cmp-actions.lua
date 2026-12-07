@@ -1,3 +1,4 @@
+-- nvim-cmp: 補完メニューで使うキー操作 (Tab 等) の動作定義
 local cmp = require 'cmp'
 local luasnip = require 'luasnip'
 

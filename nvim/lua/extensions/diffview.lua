@@ -1,3 +1,4 @@
+-- diffview.nvim: Git の差分・ファイル履歴・マージ競合を専用画面で表示する
 local M = {}
 
 -- DiffviewClose 時に neo-tree の close_if_last_window で vim が終了する問題の対策

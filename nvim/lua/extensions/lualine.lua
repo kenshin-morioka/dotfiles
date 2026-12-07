@@ -1,3 +1,4 @@
+-- lualine.nvim: ステータスラインを表示する
 local colors = {
   active     = '#353B49',
   mypink     = '#FFB2CC',

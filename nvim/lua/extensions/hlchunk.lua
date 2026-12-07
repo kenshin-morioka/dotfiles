@@ -1,3 +1,4 @@
+-- hlchunk.nvim: カーソル位置のコードブロック範囲とインデントをハイライトする
 -- chunk の max_file_size は line_num モジュールには効かず、line_num は
 -- CursorMoved ごとに searchpair を呼ぶため、超長行 (minified) ファイルで
 -- 1回の呼び出しが数秒ブロックしフリーズする。get_chunk_range 自体を

@@ -1,3 +1,4 @@
+-- nvim-treesitter-context: 現在の関数・クラス等の見出し行を画面上部に固定表示する
 require('treesitter-context').setup {
   enable = true,
   max_lines = 3,

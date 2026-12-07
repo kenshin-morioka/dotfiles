@@ -1,3 +1,4 @@
+-- vscode.nvim: VS Code 風のカラースキーム
 require('vscode').setup({
   transparent = true,
   italic_comments = false,

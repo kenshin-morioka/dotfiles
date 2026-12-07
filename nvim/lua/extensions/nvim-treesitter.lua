@@ -1,3 +1,4 @@
+-- nvim-treesitter: treesitter パーサーの管理と、それを使ったハイライト・インデント
 -- nvim-treesitter main(rewrite)ブランチ用の設定。
 -- highlight / indent は Neovim 本体の機能を FileType autocmd で有効化する方式。
 -- 旧 master の incremental_selection(gnn/grn/grc/grm)は main で廃止された。

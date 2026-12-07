@@ -1,3 +1,4 @@
+-- mason.nvim: LSP サーバー等の外部ツールをインストール・管理する
 require('mason').setup {
   ui = {
     icons = {
