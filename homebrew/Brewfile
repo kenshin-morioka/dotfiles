@@ -86,4 +86,4 @@ brew "leaf-markdown-viewer"
 cask "font-symbols-only-nerd-font" if OS.mac? # WezTerm 内蔵より新しい Nerd Font のアイコン用
 brew "libpq"
 brew "pkgconf"
-cask "antigravity-cli"
+cask "antigravity-cli" if OS.mac?
