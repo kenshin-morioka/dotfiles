@@ -110,6 +110,7 @@ function select-ai-cli() {
   local selected
   choices=()
   command -v claude &>/dev/null && choices+=(claude)
+  command -v agy &>/dev/null && choices+=(agy)
   whence -p codex &>/dev/null && choices+=(codex)
   whence -p pi &>/dev/null && choices+=(midna)
   (( ${#choices} > 0 )) || return
