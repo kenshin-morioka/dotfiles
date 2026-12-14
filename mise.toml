@@ -203,9 +203,9 @@ fi
 '''
 
 # インストール済みマシンでは brew bundle がスキップされるため、新規マシンで初めて
-# 失敗する問題 (非公式 tap・配布終了パッケージ) と、Brewfile 外の残留物をここで検出する
+# 失敗する問題 (非公式 tap・配布終了パッケージ) と、Brewfile 外の残留物・リンク切れをここで検出する
 [tasks.brew-check]
-description = "Brewfile の配布終了パッケージ・非公式 tap と、Brewfile 外の残留物を検出"
+description = "Brewfile の配布終了パッケージ・非公式 tap と、Brewfile 外の残留物・リンク切れを検出"
 shell = "bash -c"
 quiet = true
 run = '''
@@ -257,6 +257,19 @@ installed_deprecated=$(brew info --installed --json=v2 | jq -r "(.formulae + (.c
 if [ -n "$installed_deprecated" ]; then
   echo "⚠️  配布終了 (予定) のパッケージがインストールされています:"
   echo "$installed_deprecated" | sed 's/^/   /'
+fi
+# 依存ライブラリだけ先に更新されると、依存する側が古い共有ライブラリを参照したまま壊れる (dyld: Library not loaded)。
+# linkage は開発者向けコマンドで、そのまま実行すると developer mode が永続的に ON になる (brew update が stable tag でなく
+# 最新コミットを追う) ため HOMEBREW_DEVELOPER をこのコマンドにだけ渡す。--test は依存宣言漏れでも失敗扱いになるため使わない。
+# HOMEBREW_COLOR が設定された環境で色コードが混ざると見出しの照合が外れるため、色を無効にする
+linkage=$(HOMEBREW_DEVELOPER=1 HOMEBREW_NO_COLOR=1 brew linkage)
+broken_linkage=$(echo "$linkage" | awk '
+  /^==> Checking .* linkage$/ { formula = $3; next }
+  /^[^ ].*:$/ { broken = ($0 == "Missing libraries:" || $0 == "Broken dependencies:"); next }
+  broken && /^  / { sub(/^ +/, ""); print formula ": " $0 }')
+if [ -n "$broken_linkage" ]; then
+  echo "⚠️  依存ライブラリが見つからない formula があります (mise run brew で直らなければ bottle の更新待ち、または brew reinstall --build-from-source <formula>):"
+  echo "$broken_linkage" | sed 's/^/   /'
 fi
 
 if [ "$errors" -ne 0 ]; then

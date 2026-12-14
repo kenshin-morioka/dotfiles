@@ -58,11 +58,11 @@ Windows is supported through WSL2 (Ubuntu + Linuxbrew); see [docs/WINDOWS.md](do
 | `mise run setup` | One-shot machine setup (idempotent, safe to re-run) |
 | `mise run link` | Create symlinks |
 | `mise run unlink` | Remove symlinks |
-| `mise run brew` | Install all packages from Brewfile |
+| `mise run brew` | Install all packages from Brewfile and upgrade their outdated dependencies |
 | `mise run brew-add xxx` | Add and install a package |
 | `mise run brew-add-cask xxx` | Add and install a cask |
 | `mise run brew-sync` | Append installed packages missing from Brewfile (after y/N confirmation; third-party tap packages are excluded) |
-| `mise run brew-check` | Detect deprecated packages / third-party taps in Brewfile and leftovers not in Brewfile |
+| `mise run brew-check` | Detect deprecated packages / third-party taps in Brewfile, leftovers not in Brewfile, and broken library links |
 | `mise run nvim-update` | Run `:Lazy sync` headlessly and open a PR for `lazy-lock.json` (run on `main`) |
 | `mise run lazy-commit` | Commit `lazy-lock.json` only and open a PR (after updating in nvim; run on `main`) |
 | `mise run macos-app` | Build the Finder-double-click → Neovim launcher .app into `~/Applications` |
@@ -147,7 +147,7 @@ mise run setup
 | `pre-commit install` | pre-commit フックをリポジトリに設定 |
 | `mise trust` | `mise/config.toml` を信頼 |
 | `mise run brew-sync` | Brewfile にないインストール済みパッケージを y/N 確認のうえ追記 |
-| `mise run brew-check` | Brewfile の配布終了パッケージ・非公式 tap を検出して失敗させ、Brewfile 外の残留物を警告 |
+| `mise run brew-check` | Brewfile の配布終了パッケージ・非公式 tap を検出して失敗させ、Brewfile 外の残留物・リンク切れを警告 |
 
 セットアップ後の手動作業:
 
@@ -173,11 +173,11 @@ mise tasks  # 利用可能なタスク一覧を表示
 | `mise run setup` | 新マシンのセットアップを一括実行（冪等・再実行可） |
 | `mise run link` | シンボリックリンクを作成 |
 | `mise run unlink` | シンボリックリンクを削除 |
-| `mise run brew` | Brewfileの全パッケージをインストール |
+| `mise run brew` | Brewfileの全パッケージをインストールし、古い依存パッケージを更新 |
 | `mise run brew-add xxx` | パッケージを追加・インストール |
 | `mise run brew-add-cask xxx` | Caskを追加・インストール |
 | `mise run brew-sync` | Brewfile にないインストール済みパッケージを y/N 確認のうえ追記（非公式 tap のパッケージは対象外） |
-| `mise run brew-check` | Brewfile の配布終了パッケージ・非公式 tap と、Brewfile 外の残留物を検出 |
+| `mise run brew-check` | Brewfile の配布終了パッケージ・非公式 tap と、Brewfile 外の残留物・リンク切れを検出 |
 | `mise run nvim-update` | ヘッドレスで `:Lazy sync` を実行し `lazy-lock.json` の PR を作成（`main` で実行） |
 | `mise run lazy-commit` | nvim で更新後、`lazy-lock.json` のみをコミットして PR を作成（`main` で実行） |
 | `mise run macos-app` | Finder ダブルクリックで Neovim を開くランチャー .app を `~/Applications` に生成 |
