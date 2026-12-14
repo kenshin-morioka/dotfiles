@@ -9,7 +9,8 @@ git/.gitconfig.local
 git/.gitconfig.work
 zsh/.zshrc.local
 .claude/worktrees
-claude.json
+# 旧構成で ~/.claude.json のリンク先だったファイルと、Claude Code が同じ場所に作る一時ファイル (claude.json.tmp.*)
+claude.json*
 
 # harness-eval の結果 (scripts/harness-eval.sh)
 scripts/harness-eval/
