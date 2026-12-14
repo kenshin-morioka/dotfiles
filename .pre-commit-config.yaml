@@ -43,6 +43,22 @@ repos:
         pass_filenames: false
         always_run: true
 
+      # キーバインド定義を変更したら docs/CHEATSHEET.md も更新したか (staged の変更だけを見る。CI では常に通る)
+      - id: cheatsheet-sync
+        name: check cheatsheet is updated with keybinds
+        entry: scripts/check-cheatsheet-sync.sh
+        language: script
+        pass_filenames: false
+        always_run: true
+
+      # symlinks.txt の元ファイルの存在とリンク先の重複
+      - id: symlinks-check
+        name: check symlinks.txt
+        entry: scripts/check-symlinks.sh
+        language: script
+        pass_filenames: false
+        always_run: true
+
       # pull・ブランチ切り替え後にシンボリックリンクを張り直す (新規スキル等の反映)
       - id: relink
         name: relink (mise run link)
