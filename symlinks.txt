@@ -32,6 +32,9 @@
 .codex/hooks:agents/hooks
 .claude/statusline-command.sh:agents/claude/statusline-command.sh
 .codex/dotfiles.config.toml:agents/codex/dotfiles.config.toml
+.codex/hooks.json:agents/codex/hooks.json
+.codex/agents:agents/codex/agents
+.codex/rules:agents/codex/rules
 .claude/skills/*:agents/skills/*
 .agents/skills/*:agents/skills/*
 .cowsay:cowsay
