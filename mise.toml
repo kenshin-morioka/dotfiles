@@ -186,7 +186,20 @@ quiet = true
 run = '''
 set -euo pipefail
 echo "🍺 パッケージをインストール中..."
-brew bundle --file="$MISE_PROJECT_ROOT/homebrew/Brewfile"
+brewfile="$MISE_PROJECT_ROOT/homebrew/Brewfile"
+brew bundle --file="$brewfile"
+# brew bundle は Brewfile 記載のパッケージしか更新しない。依存ライブラリ (llhttp 等) だけが先に上がり
+# 依存する側 (libgit2 等) が古いまま残ると dyld: Library not loaded で sheldon 等が動かなくなるため、依存も更新する
+formulae=$(brew bundle list --formula --file="$brewfile")
+# shellcheck disable=SC2086  # 改行区切りのパッケージ名を引数に展開する
+deps=$(brew deps --formula --union $formulae | sort)
+outdated=$(brew outdated --formula --quiet | sort)
+targets=$(comm -12 <(echo "$deps") <(echo "$outdated"))
+if [ -n "$targets" ]; then
+  echo "⬆️  古い依存パッケージを更新中..."
+  # shellcheck disable=SC2086
+  brew upgrade --formula $targets
+fi
 '''
 
 # インストール済みマシンでは brew bundle がスキップされるため、新規マシンで初めて
