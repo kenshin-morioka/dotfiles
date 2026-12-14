@@ -106,10 +106,19 @@ quiet = true
 run = '''
 set -euo pipefail
 echo "🔗 シンボリックリンクを作成中..."
+# 既存の実ファイル・実ディレクトリの退避先。リンク先と同じ場所に置くと、スキルのディレクトリ等では
+# 退避物が別のスキルとして読み込まれるため、ツールがスキャンしない XDG state 配下に置く
+backup_root="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/backup/$(date +%Y%m%d%H%M%S)"
 link_one() {
   local src="$1" dst="$2"
   if [ -e "$dst" ] && [ ! -L "$dst" ]; then
-    local backup="$dst.backup.$(date +%Y%m%d%H%M%S)"
+    local backup="$backup_root/${dst#"$HOME"/}" n=1
+    # 同じ秒に再実行しても既存の退避物を上書き・入れ子にしないよう、重複したら連番を付ける
+    while [ -e "$backup" ] || [ -L "$backup" ]; do
+      backup="$backup_root/${dst#"$HOME"/}.$n"
+      n=$((n + 1))
+    done
+    mkdir -p "$(dirname "$backup")"
     mv "$dst" "$backup"
     echo "  📦 既存の $dst を $backup に退避しました"
   fi
@@ -174,6 +183,14 @@ echo "❌ シンボリックリンクを削除中..."
     echo "  リンク削除: $dst"
   fi
 done
+'''
+
+[tasks.doctor]
+description = "リンク状態を点検（定義との差・スキルのディレクトリの管理外エントリ・ツール間の差。読み取り専用）"
+shell = "bash -c"
+quiet = true
+run = '''
+"$MISE_PROJECT_ROOT/scripts/doctor.sh"
 '''
 
 # --------------------------------------

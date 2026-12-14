@@ -58,6 +58,7 @@ Windows is supported through WSL2 (Ubuntu + Linuxbrew); see [docs/WINDOWS.md](do
 | `mise run setup` | One-shot machine setup (idempotent, safe to re-run) |
 | `mise run link` | Create symlinks |
 | `mise run unlink` | Remove symlinks |
+| `mise run doctor` | Check links against `symlinks.txt` and report unmanaged entries in skill directories and differences between them (read-only) |
 | `mise run brew` | Install all packages from Brewfile and upgrade their outdated dependencies |
 | `mise run brew-add xxx` | Add and install a package |
 | `mise run brew-add-cask xxx` | Add and install a cask |
@@ -173,6 +174,7 @@ mise tasks  # 利用可能なタスク一覧を表示
 | `mise run setup` | 新マシンのセットアップを一括実行（冪等・再実行可） |
 | `mise run link` | シンボリックリンクを作成 |
 | `mise run unlink` | シンボリックリンクを削除 |
+| `mise run doctor` | リンク状態を点検（`symlinks.txt` との差・スキルのディレクトリの管理外エントリ・ディレクトリ間の差。読み取り専用） |
 | `mise run brew` | Brewfileの全パッケージをインストールし、古い依存パッケージを更新 |
 | `mise run brew-add xxx` | パッケージを追加・インストール |
 | `mise run brew-add-cask xxx` | Caskを追加・インストール |
