@@ -135,7 +135,7 @@ mise run setup
 
 | ステップ | 内容 |
 | -------- | ---- |
-| `mise run brew` | Brewfile の全パッケージをインストール |
+| `mise run brew` | Brewfile の全パッケージをインストールし、古い依存パッケージを更新 |
 | `git submodule update --init` | `agents`（非公開リポジトリ `agents`）を取得 |
 | `git config submodule.recurse true` | pull 時に submodule も更新する（このリポジトリのみ） |
 | `mise run link` | シンボリックリンクを作成（スキルは `~/.claude/skills/` と `~/.agents/skills/` にスキル単位でリンク） |

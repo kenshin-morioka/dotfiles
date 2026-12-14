@@ -180,7 +180,7 @@ done
 # Homebrew
 #
 [tasks.brew]
-description = "全パッケージをインストール"
+description = "全パッケージをインストールし、古い依存パッケージを更新"
 shell = "bash -c"
 quiet = true
 run = '''
@@ -191,14 +191,19 @@ brew bundle --file="$brewfile"
 # brew bundle は Brewfile 記載のパッケージしか更新しない。依存ライブラリ (llhttp 等) だけが先に上がり
 # 依存する側 (libgit2 等) が古いまま残ると dyld: Library not loaded で sheldon 等が動かなくなるため、依存も更新する
 formulae=$(brew bundle list --formula --file="$brewfile")
+# その OS 向けの formula が 0 件だと brew deps が引数なしで失敗するため飛ばす
+[ -n "$formulae" ] || exit 0
 # shellcheck disable=SC2086  # 改行区切りのパッケージ名を引数に展開する
 deps=$(brew deps --formula --union $formulae | sort)
 outdated=$(brew outdated --formula --quiet | sort)
-targets=$(comm -12 <(echo "$deps") <(echo "$outdated"))
+# pin 済みの formula を名指しで brew upgrade すると exit 1 になり setup が止まるため除く
+pinned=$(brew list --formula --pinned | sort)
+targets=$(comm -12 <(echo "$deps") <(echo "$outdated") | comm -23 - <(echo "$pinned"))
 if [ -n "$targets" ]; then
   echo "⬆️  古い依存パッケージを更新中..."
+  # brew bundle と同じく確認プロンプトを出さない (setup が [y/n] で止まらないように)
   # shellcheck disable=SC2086
-  brew upgrade --formula $targets
+  HOMEBREW_NO_ASK=1 brew upgrade --formula $targets
 fi
 '''
 
@@ -261,15 +266,21 @@ fi
 # 依存ライブラリだけ先に更新されると、依存する側が古い共有ライブラリを参照したまま壊れる (dyld: Library not loaded)。
 # linkage は開発者向けコマンドで、そのまま実行すると developer mode が永続的に ON になる (brew update が stable tag でなく
 # 最新コミットを追う) ため HOMEBREW_DEVELOPER をこのコマンドにだけ渡す。--test は依存宣言漏れでも失敗扱いになるため使わない。
-# HOMEBREW_COLOR が設定された環境で色コードが混ざると見出しの照合が外れるため、色を無効にする
-linkage=$(HOMEBREW_DEVELOPER=1 HOMEBREW_NO_COLOR=1 brew linkage)
-broken_linkage=$(echo "$linkage" | awk '
-  /^==> Checking .* linkage$/ { formula = $3; next }
-  /^[^ ].*:$/ { broken = ($0 == "Missing libraries:" || $0 == "Broken dependencies:"); next }
-  broken && /^  / { sub(/^ +/, ""); print formula ": " $0 }')
-if [ -n "$broken_linkage" ]; then
-  echo "⚠️  依存ライブラリが見つからない formula があります (mise run brew で直らなければ bottle の更新待ち、または brew reinstall --build-from-source <formula>):"
-  echo "$broken_linkage" | sed 's/^/   /'
+# HOMEBREW_COLOR が設定された環境で色コードが混ざると見出しの照合が外れるため、色を無効にする。
+# 警告のためのチェックなので、brew linkage 自体の失敗 (developer mode では非推奨 API の警告もエラーになる) では止めない
+if linkage=$(HOMEBREW_DEVELOPER=1 HOMEBREW_NO_COLOR=1 brew linkage); then
+  # formula が 1 件だけのとき brew linkage は見出し (==> Checking <formula> linkage) を出さないため、その 1 件を初期値にする
+  first_formula=$(brew list --formula | sed -n 1p)
+  broken_linkage=$(echo "$linkage" | awk -v formula="$first_formula" '
+    /^==> Checking .* linkage$/ { formula = $3; next }
+    /^[^ ].*:$/ { broken = ($0 == "Missing libraries:" || $0 == "Broken dependencies:"); next }
+    broken && /^  / { sub(/^ +/, ""); print formula ": " $0 }')
+  if [ -n "$broken_linkage" ]; then
+    echo "⚠️  依存ライブラリが見つからない formula があります (brew upgrade <formula> で直らなければ bottle の更新待ち、または brew reinstall --build-from-source <formula>):"
+    echo "$broken_linkage" | sed 's/^/   /'
+  fi
+else
+  echo "⚠️  brew linkage に失敗したため、リンク切れを確認できませんでした"
 fi
 
 if [ "$errors" -ne 0 ]; then
