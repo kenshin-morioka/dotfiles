@@ -194,8 +194,9 @@ formulae=$(brew bundle list --formula --file="$brewfile")
 # その OS 向けの formula が 0 件だと brew deps が引数なしで失敗するため飛ばす
 [ -n "$formulae" ] || exit 0
 # shellcheck disable=SC2086  # 改行区切りのパッケージ名を引数に展開する
-deps=$(brew deps --formula --union $formulae | sort)
-outdated=$(brew outdated --formula --quiet | sort)
+deps=$(brew deps --formula --full-name --union $formulae | sort)
+# --quiet はエイリアスで入れた formula をエイリアス名 (openssl 等) で出し、brew deps の正規名と一致しないため JSON の正規名を使う
+outdated=$(brew outdated --formula --json=v2 | jq -r '.formulae[].name' | sort)
 # pin 済みの formula を名指しで brew upgrade すると exit 1 になり setup が止まるため除く
 pinned=$(brew list --formula --pinned | sort)
 targets=$(comm -12 <(echo "$deps") <(echo "$outdated") | comm -23 - <(echo "$pinned"))
