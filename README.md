@@ -67,6 +67,7 @@ Windows is supported through WSL2 (Ubuntu + Linuxbrew); see [docs/WINDOWS.md](do
 | `mise run lazy-commit` | Commit `lazy-lock.json` only and open a PR (after updating in nvim; run on `main`) |
 | `mise run macos-app` | Build the Finder-double-click → Neovim launcher .app into `~/Applications` |
 | `mise run macos-defaults` | Apply macOS defaults (keyboard repeat, Finder, screenshots, .DS_Store, Dock, WezTerm press-and-hold) |
+| `mise run mcp-sync` | Register MCP servers from `agents/mcp/servers.json` to Claude Code (user scope) and Codex (`--dry-run` to preview) |
 
 ## Package Management
 
@@ -182,6 +183,7 @@ mise tasks  # 利用可能なタスク一覧を表示
 | `mise run lazy-commit` | nvim で更新後、`lazy-lock.json` のみをコミットして PR を作成（`main` で実行） |
 | `mise run macos-app` | Finder ダブルクリックで Neovim を開くランチャー .app を `~/Applications` に生成 |
 | `mise run macos-defaults` | macOS defaults を適用（キーリピート高速化 / Finder / スクリーンショット / .DS_Store 抑止 / Dock / WezTerm の press-and-hold 無効化） |
+| `mise run mcp-sync` | MCP サーバー定義の正本 `agents/mcp/servers.json` を Claude Code（user スコープ）と Codex に登録（`--dry-run` で表示のみ） |
 
 ## パッケージ管理の使い分け
 

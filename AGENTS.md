@@ -34,6 +34,7 @@ AI エージェントの設定はすべて `agents/` に置く。`agents/` は�
 - `agents/claude/` — Claude Code 固有（`settings.json`, subagent, statusline）。`~/.claude/` 配下にリンクされる
 - `agents/pi/` — pi 固有（`settings.json` と `extensions/` を `~/.pi/agent/` にリンク。方針は `docs/PI_AGENT.md`）。共有 hook は `~/.claude/hooks` 経由で参照する（`~/.pi/agent/hooks/` を作ると旧形式の移行警告が出る）
 - `agents/codex/` — Codex 固有。`dotfiles.config.toml`（`~/.codex/dotfiles.config.toml`、`codex --profile dotfiles` が読む）は Codex が hook の trust 状態を書き込むため追跡外で、雛形 `dotfiles.config.toml.example` から `mise run codex-init` で生成する。雛形に入れたい設定変更は `.example` 側に書く
+- `agents/mcp/servers.json` — MCP サーバー定義の正本（Claude Code の `mcpServers` 形式、文字列中の `$HOME` は反映時に展開）。両ツールとも設定ファイルに自動生成の内容を書き込むためリンクせず、`mise run mcp-sync` で Claude Code（user スコープ）と Codex に登録する。pi は対象外
 
 ## pre-commit フック
 
