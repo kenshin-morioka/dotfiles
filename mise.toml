@@ -118,7 +118,8 @@ link_one() {
       backup="$backup_root/${dst#"$HOME"/}.$n"
       n=$((n + 1))
     done
-    mkdir -p "$(dirname "$backup")"
+    # 退避物 (~/.ssh/config など) を他のユーザーから読めないよう、新規に作るディレクトリは 700 にする
+    (umask 077 && mkdir -p "$(dirname "$backup")")
     mv "$dst" "$backup"
     echo "  📦 既存の $dst を $backup に退避しました"
   fi
@@ -186,7 +187,7 @@ done
 '''
 
 [tasks.doctor]
-description = "リンク状態を点検（定義との差・スキルのディレクトリの管理外エントリ・ツール間の差。読み取り専用）"
+description = "リンク状態を点検（定義との差と、スキルのディレクトリの管理外エントリ。読み取り専用）"
 shell = "bash -c"
 quiet = true
 run = '''

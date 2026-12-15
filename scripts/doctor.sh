@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # symlinks.txt どおりにリンクされているかを読み取り専用で点検する (何も変更しない)。報告するもの:
-#   1. 定義どおりにリンクされていないもの (リンクが無い / 別の場所を指している / 実ファイルになっている)
-#   2. ワイルドカード行 (末尾 `*`) のリンク先ディレクトリにある、dotfiles 管理外のエントリ
-#   3. 同じ元を指すワイルドカード行のリンク先ディレクトリ間で、見えるエントリの差
-# 問題が無ければ終了コード 0、あれば 1
+#   1. 定義どおりにリンクされていないもの (リンクが無い / 別の場所を指している / 実ファイルになっている)。直すべき問題
+#   2. ワイルドカード行 (末尾 `*`) のリンク先ディレクトリにある、dotfiles 管理外のエントリ。情報として出すだけ
+#      (他ツールが生成するスキルなどと同居する前提のため、問題には数えない)
+# 終了コード: 1 は [1] に問題がある、または symlinks.txt を読めないとき。管理外のエントリだけなら 0
 set -euo pipefail
 export LC_ALL=C
 
@@ -15,6 +15,7 @@ known_exceptions=(
 )
 
 problems=0
+unmanaged=0
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -31,13 +32,19 @@ report() {
   problems=$((problems + 1))
 }
 
+info() {
+  echo "  管理外: $*"
+  unmanaged=$((unmanaged + 1))
+}
+
 # $1=実際のリンク先パス $2=期待する元。定義どおりなら何も出力しない
 check_link() {
   local dst="$1" src="$2"
   if [ -L "$dst" ]; then
     local actual
     actual="$(readlink "$dst")"
-    [ "$actual" = "$src" ] || report "$dst は別の場所を指しています ($actual、期待: $src)"
+    # 相対リンクやリンクのリンクでも、同じ実体に解決されるなら定義どおりとみなす
+    [ "$actual" = "$src" ] || [ "$dst" -ef "$src" ] || report "$dst は別の場所を指しています ($actual、期待: $src)"
   elif [ -e "$dst" ]; then
     report "$dst は実ファイル/実ディレクトリです (リンクではありません)"
   else
@@ -45,16 +52,28 @@ check_link() {
   fi
 }
 
-# ディレクトリ直下の全エントリ名 (隠しファイル・壊れたリンクを含む) を 1 行ずつ出力
+# ディレクトリ直下のエントリ名 (壊れたリンクを含む) を 1 行ずつ出力。第 2 引数が all なら隠しファイルも含む
+# (link は `"$src_dir"/*` でリンクするため、管理対象の側は隠しファイルを含めない)
 list_names() {
   local dir="$1" p
-  for p in "$dir"/* "$dir"/.[!.]* "$dir"/..?*; do
+  local pats=("$dir"/*)
+  [ "${2:-}" = all ] && pats+=("$dir"/.[!.]* "$dir"/..?*)
+  for p in "${pats[@]}"; do
     { [ -e "$p" ] || [ -L "$p" ]; } || continue
     echo "${p##*/}"
   done
 }
 
 echo "🩺 リンク状態を点検中..."
+# root はこのスクリプトの場所から決まる。リンク先と別のチェックアウト (worktree) で実行すると全リンクが「別の場所」になるため警告する
+if [ "$(git -C "$root" rev-parse --git-dir 2>/dev/null || true)" != "$(git -C "$root" rev-parse --git-common-dir 2>/dev/null || true)" ]; then
+  echo "  注意: $root は git worktree です。リンク先が別のチェックアウトを指していると、全リンクが NG になります" >&2
+fi
+# list-symlinks.sh の失敗 (未知のセクション等) をプロセス置換の中で見逃さないよう、いったんファイルに出力して終了ステータスを確認する
+if ! "$root/scripts/list-symlinks.sh" >"$tmp/links"; then
+  echo "❌ symlinks.txt を読み込めませんでした。点検を中止します"
+  exit 1
+fi
 echo "[1] symlinks.txt どおりにリンクされているか"
 groups_file="$tmp/groups" # <元ディレクトリ>\t<リンク先ディレクトリ> (ワイルドカード行のみ)
 : >"$groups_file"
@@ -81,61 +100,29 @@ while IFS=: read -r dst src; do
     continue
   fi
   check_link "$dst" "$src"
-done < <("$root/scripts/list-symlinks.sh")
+done <"$tmp/links"
 [ "$problems" -gt 0 ] || echo "  OK"
 
-echo "[2] ワイルドカード行のリンク先にある管理外のエントリ"
-before=$problems
+echo "[2] ワイルドカード行のリンク先にある管理外のエントリ (情報。終了コードには影響しません)"
+before=$unmanaged
 while IFS=$'\t' read -r src_dir dst_dir rel_dir; do
   [ -d "$dst_dir" ] || continue
   list_names "$src_dir" | sort >"$tmp/managed"
-  list_names "$dst_dir" | sort >"$tmp/present"
+  list_names "$dst_dir" all | sort >"$tmp/present"
   while IFS= read -r name; do
     is_known "$rel_dir/$name" && continue
     if [ -L "$dst_dir/$name" ]; then
-      report "$dst_dir/$name (リンク -> $(readlink "$dst_dir/$name"))"
+      info "$dst_dir/$name (リンク -> $(readlink "$dst_dir/$name"))"
     else
-      report "$dst_dir/$name"
+      info "$dst_dir/$name"
     fi
   done < <(comm -13 "$tmp/managed" "$tmp/present")
 done <"$groups_file"
-[ "$problems" -gt "$before" ] || echo "  OK"
+[ "$unmanaged" -gt "$before" ] || echo "  OK"
 
-echo "[3] 同じ元を指すリンク先ディレクトリ間の差 (見えるエントリのみ)"
-before=$problems
-while IFS= read -r src_dir; do
-  dirs=()
-  rels=()
-  while IFS=$'\t' read -r d r; do
-    [ -d "$d" ] || continue
-    dirs+=("$d")
-    rels+=("$r")
-  done < <(awk -F'\t' -v s="$src_dir" '$1 == s { print $2 "\t" $3 }' "$groups_file")
-  [ "${#dirs[@]}" -ge 2 ] || continue
-  # 各ディレクトリで実際に参照できる (壊れていない) エントリ名。既知の例外は差に含めない
-  : >"$tmp/all"
-  for i in "${!dirs[@]}"; do
-    : >"$tmp/visible.$i"
-    while IFS= read -r name; do
-      [ -e "${dirs[$i]}/$name" ] || continue
-      is_known "${rels[$i]}/$name" && continue
-      echo "$name" >>"$tmp/visible.$i"
-    done < <(list_names "${dirs[$i]}")
-    sort -o "$tmp/visible.$i" "$tmp/visible.$i"
-    cat "$tmp/visible.$i" >>"$tmp/all"
-  done
-  while IFS= read -r name; do
-    have=()
-    lack=()
-    for i in "${!dirs[@]}"; do
-      if grep -qxF -- "$name" "$tmp/visible.$i"; then have+=("${dirs[$i]}"); else lack+=("${dirs[$i]}"); fi
-    done
-    [ "${#lack[@]}" -gt 0 ] || continue
-    report "$name は ${have[*]} にあり、${lack[*]} にはありません"
-  done < <(sort -u "$tmp/all")
-done < <(cut -f1 "$groups_file" | sort -u)
-[ "$problems" -gt "$before" ] || echo "  OK"
-
+if [ "$unmanaged" -gt 0 ]; then
+  echo "ℹ️  管理外のエントリが $unmanaged 件あります (情報のみ)"
+fi
 if [ "$problems" -gt 0 ]; then
   echo "❌ $problems 件の問題があります"
   exit 1
