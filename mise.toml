@@ -109,13 +109,30 @@ run = '''
 set -euo pipefail
 dst="$HOME/.claude.json"
 src="$MISE_PROJECT_ROOT/claude.json"
+# Claude Code が同じ場所に作る一時ファイルが残っていれば知らせる
+report_leftovers() {
+  local leftovers
+  leftovers=$(find "$MISE_PROJECT_ROOT" -maxdepth 1 -name 'claude.json.tmp.*' -exec printf '   %s\n' {} +)
+  if [ -n "$leftovers" ]; then
+    echo "⚠️  Claude Code の一時ファイルが残っています。不要なら削除してください:" >&2
+    echo "$leftovers" >&2
+  fi
+}
 if [ ! -L "$dst" ]; then
+  if [ ! -e "$dst" ] && [ -e "$src" ]; then
+    # ~/.claude.json が無く、リポジトリ側にだけ残っている。そのコピーが唯一の可能性があるので消すよう促さない
+    echo "❌ ~/.claude.json がありません。$src が唯一のコピーの可能性があるため、内容を確認して必要なら ~/.claude.json に移してください" >&2
+    report_leftovers
+    exit 1
+  fi
   echo "✅ ~/.claude.json はリンクではないため、移行は不要です"
   # 内容が ~/.claude.json と同じとは限らないため自動では消さない
   [ ! -e "$src" ] || echo "⚠️  $src が残っています。不要なら削除してください" >&2
+  report_leftovers
   exit 0
 fi
-if [ "$(readlink "$dst")" != "$src" ]; then
+# 文字列の完全一致に加え、相対パスのリンクや親ディレクトリ経由のリンクも同じファイルとして扱う
+if [ "$(readlink "$dst")" != "$src" ] && ! [ "$dst" -ef "$src" ]; then
   echo "❌ ~/.claude.json が $src 以外を指しています ($(readlink "$dst"))。手動で確認してください" >&2
   exit 1
 fi
@@ -127,8 +144,15 @@ if ! command -v pgrep >/dev/null 2>&1; then
   echo "❌ pgrep が無いため、Claude Code が実行中か確認できません" >&2
   exit 1
 fi
+# 自分のユーザーのプロセスだけを見る。macOS の pgrep は既定で自分の祖先 (この移行を実行している
+# Claude Code 自身) を結果から外すため -a で含める。Linux (procps) は祖先を外さず、-a は別の意味
+# (コマンドラインを表示) なので付けない
 rc=0
-pids=$(pgrep -x 'claude|claude\.exe') || rc=$?
+if [ "$(uname)" = "Darwin" ]; then
+  pids=$(pgrep -a -u "$(id -u)" -x 'claude|claude\.exe') || rc=$?
+else
+  pids=$(pgrep -u "$(id -u)" -x 'claude|claude\.exe') || rc=$?
+fi
 if [ "$rc" -eq 0 ]; then
   echo "❌ 実行中の Claude Code があるため中止しました。すべて終了してから再実行してください" >&2
   # 一覧は参考表示 (pgrep の後に終了したプロセスがあると ps が失敗するため無視する)
@@ -154,13 +178,11 @@ if [ -L "$dst" ] || ! cmp -s "$src" "$dst"; then
 fi
 echo "✅ ~/.claude.json を実ファイルに戻しました"
 # 公開リポジトリの作業ツリーに機密を残さないよう、同じ内容だと確かめた元ファイルを消す
+# (消した直後の電源断で新ファイルが未反映のまま元ファイルだけ失われないよう、先にディスクへ書き出す)
+sync
 rm "$src"
 echo "🗑️  $src を削除しました"
-leftovers=$(find "$MISE_PROJECT_ROOT" -maxdepth 1 -name 'claude.json.tmp.*' -exec printf '   %s\n' {} +)
-if [ -n "$leftovers" ]; then
-  echo "⚠️  Claude Code の一時ファイルが残っています。不要なら削除してください:" >&2
-  echo "$leftovers" >&2
-fi
+report_leftovers
 '''
 
 [tasks.link]
@@ -207,7 +229,7 @@ link_one() {
   link_one "$src" "$dst"
 done
 # 旧構成の ~/.claude.json のリンクは、Claude Code の実行中に差し替えないよう案内だけ出す (claude-json-migrate 参照)
-if [ -L "$HOME/.claude.json" ] && [ "$(readlink "$HOME/.claude.json")" = "$MISE_PROJECT_ROOT/claude.json" ]; then
+if [ -L "$HOME/.claude.json" ] && { [ "$(readlink "$HOME/.claude.json")" = "$MISE_PROJECT_ROOT/claude.json" ] || [ "$HOME/.claude.json" -ef "$MISE_PROJECT_ROOT/claude.json" ]; }; then
   echo "⚠️  ~/.claude.json がリポジトリの claude.json へのリンクのままです。Claude Code をすべて終了してから mise run claude-json-migrate を実行してください" >&2
 fi
 '''
