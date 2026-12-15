@@ -64,7 +64,8 @@ if [ "$platform" != macos ]; then
   echo "🔧 claude-code / codex をインストール中..."
   mise install node "npm:@anthropic-ai/claude-code" "npm:@openai/codex"
 fi
-mise run mcp-sync
+# 一部の登録に失敗しても後続のセットアップは続ける
+mise run mcp-sync || echo "⚠️  MCP サーバーの同期に失敗した項目があります。上の表示を確認して mise run mcp-sync を再実行してください"
 # 警告や確認が他の出力に埋もれないよう最後に実行する
 mise run brew-sync
 mise run brew-check
