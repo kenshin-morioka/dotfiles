@@ -9,7 +9,7 @@
 #   relink (post-merge / post-checkout) が無言で止まってしまう
 # - pre-commit では共通チェック (git/pre-commit-global.yaml) を実行する
 #
-# 共通チェックの opt-out (いずれか。連鎖は続ける):
+# 共通チェックの opt-out (いずれか。連鎖と、リポジトリ自身の pre-commit 設定の代行実行は続ける):
 # - 環境変数 GLOBAL_GATE_SKIP=1
 # - git config gate.skip true (リポジトリの local 設定)
 # - <git-common-dir>/GATE_DISABLED ファイルの存在 (worktree では本体の .git、submodule では .git/modules/<name>)
@@ -59,9 +59,20 @@ fi
 
 repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || exit "$status"
 repo_config="$repo_root/.pre-commit-config.yaml"
-global_config="$gate_home/pre-commit-global.yaml"
 
-# opt-out 判定 (共通チェックのみスキップし、連鎖の結果で終了する)
+has_pre_commit=0
+if command -v pre-commit >/dev/null 2>&1; then
+  has_pre_commit=1
+fi
+
+# リポジトリ自身の pre-commit 設定があり、ローカル hook が install されていない場合は
+# 代わりに実行する (core.hooksPath があると pre-commit install は拒否されるため、通常はこちらで動く)。
+# リポジトリ自身のチェックなので、共通チェックの opt-out では止めない
+if [ "$has_pre_commit" -eq 1 ] && [ "$chained" -eq 0 ] && [ -f "$repo_config" ]; then
+  (cd "$repo_root" && pre-commit run) || status=$?
+fi
+
+# opt-out 判定 (共通チェックだけをスキップする)
 if [ "${GLOBAL_GATE_SKIP:-}" = "1" ] \
   || [ "$(git config --bool gate.skip 2>/dev/null || true)" = "true" ] \
   || [ -e "$common_dir/GATE_DISABLED" ]; then
@@ -70,33 +81,13 @@ fi
 
 # pre-commit が無い環境では共通チェックを丸ごと止めず、警告して素通りする (fail-open)。
 # セットアップ直後のマシン等で全リポジトリのコミットが詰まる事故を避けるため
-if ! command -v pre-commit >/dev/null 2>&1; then
+if [ "$has_pre_commit" -eq 0 ]; then
   echo "⚠️ pre-commit が見つからないため、共通ゲートのチェックをスキップしました" >&2
   exit "$status"
 fi
 
-# リポジトリ自身の pre-commit 設定があり、ローカル hook が install されていない場合は
-# 代わりに実行する (core.hooksPath があると pre-commit install は拒否されるため、通常はこちらで動く)
-if [ "$chained" -eq 0 ] && [ -f "$repo_config" ]; then
-  (cd "$repo_root" && pre-commit run) || status=$?
-fi
-
-# リポジトリの設定が共通 suite の hook (id) をすべて含む場合は、重複するため共通 suite を省略する。
-# コメントアウトされた hook は数えない。共通設定から id を読めないときは省略せず実行する (失敗として表に出すため)
-if [ -f "$repo_config" ]; then
-  ids=0
-  missing=0
-  while IFS= read -r id; do
-    ids=$((ids + 1))
-    if ! sed 's/#.*//' "$repo_config" | grep -Eq "(^|[[:space:]-])id:[[:space:]]*['\"]?${id}['\"]?[[:space:]]*$"; then
-      missing=1
-      break
-    fi
-  done < <(sed -n 's/^[[:space:]]*- id:[[:space:]]*//p' "$global_config" 2>/dev/null)
-  if [ "$ids" -gt 0 ] && [ "$missing" -eq 0 ]; then
-    exit "$status"
-  fi
-fi
+# 共通 suite はリポジトリの設定に同じ hook があっても実行する。
+# hook の id が同じでも stages などの実行条件まで同じとは限らず、リポジトリ側の設定で共通チェックが弱まるため
 
 # typos / shellcheck (PATH 上のバイナリを使う hook) が無い環境では、その hook だけ飛ばす
 skip_ids=${SKIP:-}
@@ -105,6 +96,6 @@ for tool in typos shellcheck; do
 done
 
 # GLOBAL_GATE_HOME は pre-commit-global.yaml の typos が共通の許可語リストを参照するのに使う
-(cd "$repo_root" && SKIP=$skip_ids GLOBAL_GATE_HOME=$gate_home pre-commit run --config "$global_config") || status=$?
+(cd "$repo_root" && SKIP=$skip_ids GLOBAL_GATE_HOME=$gate_home pre-commit run --config "$gate_home/pre-commit-global.yaml") || status=$?
 
 exit "$status"

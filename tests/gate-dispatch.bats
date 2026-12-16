@@ -152,9 +152,10 @@ make_min_path() {
   run ! grep -q "pre-commit run" "$GATE_STUB_LOG"
 }
 
-@test "共通 suite の hook をすべて含むリポジトリ設定があると、共通 suite は省略される" {
-  cp "$GATE_DIR/pre-commit-global.yaml" .pre-commit-config.yaml
+@test "opt-out でも、リポジトリ設定の代わりの実行は続ける" {
+  printf 'repos: []\n' >.pre-commit-config.yaml
   git add .pre-commit-config.yaml
+  git config gate.skip true
   stage_change
   run "$HOOKS/pre-commit"
   [ "$status" -eq 0 ]
@@ -162,33 +163,13 @@ make_min_path() {
   run ! grep -q "pre-commit run --config" "$GATE_STUB_LOG"
 }
 
-@test "共通 suite の一部の hook しか含まないリポジトリ設定では、共通 suite も実行する" {
-  # repo の URL はそろっているが、check-json などが無い
-  cat >.pre-commit-config.yaml <<'EOF'
-repos:
-  - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.30.1
-    hooks:
-      - id: gitleaks
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v6.0.0
-    hooks:
-      - id: trailing-whitespace
-EOF
+@test "リポジトリ設定が共通 suite と同じ hook を含んでいても、共通 suite も実行する" {
+  cp "$GATE_DIR/pre-commit-global.yaml" .pre-commit-config.yaml
   git add .pre-commit-config.yaml
   stage_change
   run "$HOOKS/pre-commit"
   [ "$status" -eq 0 ]
   grep -qx "pre-commit run" "$GATE_STUB_LOG"
-  grep -q "^pre-commit run --config" "$GATE_STUB_LOG"
-}
-
-@test "コメントアウトされた hook は、リポジトリ設定に含まれるとみなさない" {
-  sed 's/- id: check-json/# - id: check-json/' "$GATE_DIR/pre-commit-global.yaml" >.pre-commit-config.yaml
-  git add .pre-commit-config.yaml
-  stage_change
-  run "$HOOKS/pre-commit"
-  [ "$status" -eq 0 ]
   grep -q "^pre-commit run --config" "$GATE_STUB_LOG"
 }
 
@@ -298,7 +279,7 @@ EOF
   run ! grep -q "pre-commit run" "$GATE_STUB_LOG"
 }
 
-@test "実物の pre-commit で、stage した内容を検査し、リポジトリの .typos.toml も効く" {
+@test "実物の pre-commit で、stage した内容を検査し、YAML は構文だけを見て、リポジトリの .typos.toml も効く" {
   for tool in pre-commit typos shellcheck; do
     PATH=$ORIG_PATH command -v "$tool" >/dev/null || skip "$tool が無い"
   done
@@ -319,6 +300,19 @@ EOF
   git add s.sh
   run git commit -qm fixed
   [ "$status" -eq 0 ]
+
+  # YAML は構文だけを見る (複数文書・独自タグは通し、構文エラーは止める)
+  printf 'a: !Ref Foo\n---\nb: 2\n' >multi.yaml
+  git add multi.yaml
+  run git commit -qm multi-yaml
+  [ "$status" -eq 0 ]
+  printf 'a: [1, 2\n' >broken.yaml
+  git add broken.yaml
+  run git commit -qm broken-yaml
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"check yaml"*"Failed"* ]]
+  git rm -q --cached broken.yaml
+  rm broken.yaml
 
   # リポジトリの .typos.toml の許可語は通り、それ以外の誤字は止まる
   # (このファイル自体が typos に掛かるため、誤字は実行時に組み立てる)

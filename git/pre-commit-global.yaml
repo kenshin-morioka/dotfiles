@@ -1,7 +1,6 @@
 # 全リポジトリ共通の pre-commit チェック (core.hooksPath の共通ゲートから呼ばれる)
 # リポジトリを問わず正しいと言えるものだけを集めている。
 # リポジトリ固有のチェックは、各リポジトリの .pre-commit-config.yaml に書くこと
-# (リポジトリの設定がここにある hook の id をすべて含む場合、ゲートはこの設定の実行を省略する)
 repos:
   # Secret detection
   - repo: https://github.com/gitleaks/gitleaks
@@ -15,7 +14,9 @@ repos:
     hooks:
       - id: trailing-whitespace
       - id: end-of-file-fixer
+      # 構文だけを見る (複数文書や !Ref などの独自タグを含む正しい YAML を止めないため)
       - id: check-yaml
+        args: [--unsafe]
       - id: check-json
       - id: check-added-large-files
       - id: check-merge-conflict
