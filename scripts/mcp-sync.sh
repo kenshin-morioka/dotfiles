@@ -47,6 +47,8 @@ sync_claude() {
     failed=1
     return
   fi
+  # 空ファイルだと jq は何も出力しないため、空の定義として扱う
+  [ -n "$registered" ] || registered='{}'
   local norm="({type: \"stdio\"} + .) | $strip"
   while IFS= read -r name <&3; do
     def=$(jq -c --arg n "$name" '.[$n]' <<<"$servers")
@@ -109,9 +111,9 @@ sync_codex() {
       (if .type == "http" then keys - ["type", "url"]
       elif (.type // "stdio") == "stdio" then keys - ["type", "command", "args", "env"]
       else ["type=\(.type)"] end)
-      + (if (.command // "" | str) and (.url // "" | str)
+      + (if ((if .type == "http" then .url else .command end) | str and length > 0)
           and (.args // [] | type == "array" and all(str)) and (.env // {} | type == "object" and all(str))
-        then [] else ["文字列以外の値または改行を含む値"] end)
+        then [] else ["必須項目がない、文字列以外の値、または改行を含む値"] end)
       | join(", ")' <<<"$def")
     if [ -n "$unsupported" ]; then
       changed=1
