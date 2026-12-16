@@ -197,9 +197,9 @@ Homebrew / mise / プロジェクトのどれで管理するかは [docs/TOOLCHA
 
 | 対象 | 固定場所 | 更新手順 |
 | --- | --- | --- |
-| zsh プラグイン | `sheldon/plugins.toml` の `rev`（コメントはタグ） | `<タグ>^{}` のコミット SHA（`git ls-remote <URL> '<タグ>^{}'`）を `rev` とコメントに書く。次のシェル起動時に `sheldon source` が再取得する（すぐ反映するなら `sheldon lock --update`） |
+| zsh プラグイン | `sheldon/plugins.toml` の `rev`（コメントはタグ） | タグのコミット SHA を `rev` とコメントに書く。`git ls-remote <URL> '<タグ>' '<タグ>^{}'` を実行し、`^{}` の行があればその SHA、なければ（軽量タグ）タグ本体の SHA を使う。次のシェル起動時に `sheldon source` が再取得する（すぐ反映するなら `sheldon lock --update`） |
 | tmux プラグイン | `tmux/tmux.conf` の `@plugin '<user>/<repo>#<タグ>'` | タグを書き換え、`~/.config/tmux/plugins/<repo>` を削除して tmux で prefix + I。TPM は `git clone -b` で取得するためタグ・ブランチのみで、SHA は指定できない |
-| TPM 本体 | `mise.toml` の `tmux-init` の `tpm_rev`（SHA）と、`tmux.conf` の `tmux-plugins/tpm#<タグ>` | 両方を同じ版に揃える。導入済みの `~/.config/tmux/plugins/tpm` は `git -C ... checkout <SHA>` で切り替える |
+| TPM 本体 | `mise.toml` の `tmux-init` の `tpm_rev`（SHA）と、`tmux.conf` の `tmux-plugins/tpm#<タグ>` | 両方を同じ版に揃える。導入済みの `~/.config/tmux/plugins/tpm` は `git -C ... fetch origin` のあと `git -C ... checkout <SHA>` で切り替える |
 | lazy.nvim 本体 | `nvim/lazy-lock.json` の `lazy.nvim` | `mise run nvim-update` で更新される。新規マシンの初回取得でこのコミットが使われる |
 
 既に導入済みのマシンの tmux プラグイン・TPM は、上記の手順をとらない限り今のコミットのまま変わらない。
