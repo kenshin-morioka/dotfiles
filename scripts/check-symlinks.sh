@@ -54,10 +54,15 @@ while IFS= read -r line; do
 
   registered=0
   if [ "$wildcard" -eq 1 ] && [ -d "$check" ]; then
+    # リンク先にスラッシュが無い (ホーム直下) ときは親が空になる
+    dst_parent=""
+    if [[ "$dst" == */* ]]; then
+      dst_parent="${dst%/*}/"
+    fi
     for entry in "$check"/*; do
       [ -e "$entry" ] || continue
       sections+=("$section")
-      dsts+=("${dst%/*}/${entry##*/}")
+      dsts+=("${dst_parent}${entry##*/}")
       registered=1
     done
   fi

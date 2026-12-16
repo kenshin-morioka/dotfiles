@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # キーバインド定義 (nvim / WezTerm / tmux) を変更したのに docs/CHEATSHEET.md が更新されていなければエラーにする。
-# 通常は staged の変更を見る。pre-commit に --from-ref / --to-ref が渡されたとき (CI の PR 検査) は、その 2 つの ref の差分を見る。
+# 通常は staged の変更を見る。pre-commit に --from-ref / --to-ref が渡されたとき (CI の PR 検査) は、その 2 つの ref の merge-base からの差分 (A...B) を見る。
 # キーバインドに関係しない変更は `SKIP=cheatsheet-sync git commit ...` で通す
 set -euo pipefail
 
@@ -20,7 +20,8 @@ keybind_pattern() {
 }
 
 if [ -n "${PRE_COMMIT_FROM_REF:-}" ] && [ -n "${PRE_COMMIT_TO_REF:-}" ]; then
-  diff_args=("$PRE_COMMIT_FROM_REF" "$PRE_COMMIT_TO_REF")
+  # 3 点 (merge-base からの差分) にして、比較元が進んでいても PR 自身の変更だけを見る (pre-commit が --from-ref / --to-ref のファイル一覧を取る方法と同じ)
+  diff_args=("$PRE_COMMIT_FROM_REF...$PRE_COMMIT_TO_REF")
 else
   diff_args=(--cached)
 fi
