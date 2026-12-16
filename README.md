@@ -29,7 +29,7 @@ Personal dotfiles configuration for macOS.
 | `cowsay/`                 | Custom cowsay cow files                                                        |
 | `macos/`                  | AppleScript source for macOS launcher .app                                     |
 | `windows/`                | Windows host side for WSL2 (winget packages, `setup.ps1`)                      |
-| `scripts/`                | Helper scripts (platform detection, OS-filtered symlink list, relink)          |
+| `scripts/`                | mise task bodies (`<task>.sh`) and helper scripts (platform detection, relink) |
 | `ssh/`                    | SSH client config (generic settings only; hosts live in `~/.ssh/config.local`) |
 | `docs/`                   | Keybinding cheatsheet, toolchain policy, skills workflow                       |
 
@@ -108,7 +108,7 @@ Machine-specific settings live outside git: `~/.zshrc.local` (sourced at the end
 | `cowsay/`                 | cowsay のカスタム cow ファイル                                             |
 | `macos/`                  | macOS 用ランチャー .app の AppleScript ソース                              |
 | `windows/`                | WSL2 用の Windows ホスト側設定（winget パッケージ・`setup.ps1`）           |
-| `scripts/`                | 補助スクリプト（OS 判定・OS 別リンク一覧・relink）                         |
+| `scripts/`                | mise タスクの本体（`<タスク名>.sh`）と補助スクリプト（OS 判定・relink 等） |
 | `ssh/`                    | SSH クライアント設定（汎用設定のみ。ホスト定義は `~/.ssh/config.local`）   |
 | `docs/`                   | キーバインドチートシート・ツール管理方針・スキル運用                       |
 
@@ -209,7 +209,7 @@ Homebrew / mise / プロジェクトのどれで管理するかは [docs/TOOLCHA
 | --- | --- | --- |
 | zsh プラグイン | `sheldon/plugins.toml` の `rev`（コメントはタグ） | タグのコミット SHA を `rev` とコメントに書く。`git ls-remote <URL> '<タグ>' '<タグ>^{}'` を実行し、`^{}` の行があればその SHA、なければ（軽量タグ）タグ本体の SHA を使う。次のシェル起動時に `sheldon source` が再取得する（すぐ反映するなら `sheldon lock --update`） |
 | tmux プラグイン | `tmux/tmux.conf` の `@plugin '<user>/<repo>#<タグ>'` | タグを書き換え、`~/.config/tmux/plugins/<repo>` を削除して tmux で prefix + I。TPM は `git clone -b` で取得するためタグ・ブランチのみで、SHA は指定できない |
-| TPM 本体 | `mise.toml` の `tmux-init` の `tpm_rev`（SHA）と、`tmux.conf` の `tmux-plugins/tpm#<タグ>` | 両方を同じ版に揃える。導入済みの `~/.config/tmux/plugins/tpm` は `git -C ... fetch origin` のあと `git -C ... checkout <SHA>` で切り替える |
+| TPM 本体 | `scripts/tmux-init.sh` の `tpm_rev`（SHA）と、`tmux.conf` の `tmux-plugins/tpm#<タグ>` | 両方を同じ版に揃える。導入済みの `~/.config/tmux/plugins/tpm` は `git -C ... fetch origin` のあと `git -C ... checkout <SHA>` で切り替える |
 | lazy.nvim 本体 | `nvim/lazy-lock.json` の `lazy.nvim` | `mise run nvim-update` で更新される。新規マシンの初回取得でこのコミットが使われる |
 
 既に導入済みのマシンの tmux プラグイン・TPM は、上記の手順をとらない限り今のコミットのまま変わらない。
