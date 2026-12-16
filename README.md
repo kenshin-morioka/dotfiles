@@ -28,6 +28,8 @@ Personal dotfiles configuration for macOS.
 | `flipper/`                | Flipper (mobile app debugger) settings                                         |
 | `cowsay/`                 | Custom cowsay cow files                                                        |
 | `macos/`                  | AppleScript source for macOS launcher .app                                     |
+| `windows/`                | Windows host side for WSL2 (winget packages, `setup.ps1`)                      |
+| `scripts/`                | Helper scripts (platform detection, OS-filtered symlink list, relink)          |
 | `ssh/`                    | SSH client config (generic settings only; hosts live in `~/.ssh/config.local`) |
 | `docs/`                   | Keybinding cheatsheet, toolchain policy, skills workflow                       |
 
@@ -45,6 +47,10 @@ Basically a single `mise run setup` does everything (idempotent — safe to re-r
 
 Each step can also be run individually (see Tasks below).
 
+### Windows (WSL2) / Linux
+
+Windows is supported through WSL2 (Ubuntu + Linuxbrew); see [docs/WINDOWS.md](docs/WINDOWS.md) (Japanese). The same `mise run setup` runs inside WSL, skipping macOS-only steps (`macos-defaults`, `macos-app`) and casks. Windows-only pieces (WezTerm via winget, clipboard bridge) live in `windows/` and never affect macOS.
+
 ## Tasks
 
 | Command | Description |
@@ -52,19 +58,25 @@ Each step can also be run individually (see Tasks below).
 | `mise run setup` | One-shot machine setup (idempotent, safe to re-run) |
 | `mise run link` | Create symlinks |
 | `mise run unlink` | Remove symlinks |
-| `mise run brew` | Install all packages from Brewfile |
+| `mise run doctor` | Check links against `symlinks.txt` (exit 1 on mismatch) and list unmanaged entries in skill directories as info (read-only) |
+| `mise run brew` | Install all packages from Brewfile and upgrade their outdated dependencies |
 | `mise run brew-add xxx` | Add and install a package |
 | `mise run brew-add-cask xxx` | Add and install a cask |
 | `mise run brew-sync` | Append installed packages missing from Brewfile (after y/N confirmation; third-party tap packages are excluded) |
-| `mise run brew-check` | Detect deprecated packages / third-party taps in Brewfile and leftovers not in Brewfile |
-| `mise run nvim-update` | Run `:Lazy sync` headlessly and commit & push `lazy-lock.json` |
-| `mise run lazy-commit` | Commit & push `lazy-lock.json` only (after updating in nvim) |
+| `mise run brew-check` | Detect deprecated packages / third-party taps in Brewfile, leftovers not in Brewfile, and broken library links |
+| `mise run nvim-update` | Run `:Lazy sync` headlessly and open a PR for `lazy-lock.json` (run on `main`) |
+| `mise run lazy-commit` | Commit `lazy-lock.json` only and open a PR (after updating in nvim; run on `main`) |
 | `mise run macos-app` | Build the Finder-double-click → Neovim launcher .app into `~/Applications` |
 | `mise run macos-defaults` | Apply macOS defaults (keyboard repeat, Finder, screenshots, .DS_Store, Dock, WezTerm press-and-hold) |
+| `mise run claude-json-migrate` | Turn `~/.claude.json` from a symlink into this repo back into a real file (one-time, for machines set up before; quit Claude Code first, and Chrome too if you use the Chrome extension) |
 
 ## Package Management
 
 See [docs/TOOLCHAIN.md](docs/TOOLCHAIN.md) (Japanese) for which tool (Homebrew / mise / project) owns what.
+
+## Pinned Plugins
+
+zsh (sheldon) and tmux (TPM) plugins are pinned to a tag or commit instead of following a branch head. See the Japanese section "プラグインの版固定と更新" for how to update them.
 
 ## Machine-local Settings
 
@@ -93,6 +105,8 @@ Machine-specific settings live outside git: `~/.zshrc.local` (sourced at the end
 | `flipper/`                | Flipper（モバイルアプリデバッガ）設定                                      |
 | `cowsay/`                 | cowsay のカスタム cow ファイル                                             |
 | `macos/`                  | macOS 用ランチャー .app の AppleScript ソース                              |
+| `windows/`                | WSL2 用の Windows ホスト側設定（winget パッケージ・`setup.ps1`）           |
+| `scripts/`                | 補助スクリプト（OS 判定・OS 別リンク一覧・relink）                         |
 | `ssh/`                    | SSH クライアント設定（汎用設定のみ。ホスト定義は `~/.ssh/config.local`）   |
 | `docs/`                   | キーバインドチートシート・ツール管理方針・スキル運用                       |
 
@@ -127,7 +141,7 @@ mise run setup
 
 | ステップ | 内容 |
 | -------- | ---- |
-| `mise run brew` | Brewfile の全パッケージをインストール |
+| `mise run brew` | Brewfile の全パッケージをインストールし、古い依存パッケージを更新 |
 | `git submodule update --init` | `agents`（非公開リポジトリ `agents`）を取得 |
 | `git config submodule.recurse true` | pull 時に submodule も更新する（このリポジトリのみ） |
 | `mise run link` | シンボリックリンクを作成（スキルは `~/.claude/skills/` と `~/.agents/skills/` にスキル単位でリンク） |
@@ -139,7 +153,7 @@ mise run setup
 | `pre-commit install` | pre-commit フックをリポジトリに設定 |
 | `mise trust` | `mise/config.toml` を信頼 |
 | `mise run brew-sync` | Brewfile にないインストール済みパッケージを y/N 確認のうえ追記 |
-| `mise run brew-check` | Brewfile の配布終了パッケージ・非公式 tap を検出して失敗させ、Brewfile 外の残留物を警告 |
+| `mise run brew-check` | Brewfile の配布終了パッケージ・非公式 tap を検出して失敗させ、Brewfile 外の残留物・リンク切れを警告 |
 
 セットアップ後の手動作業:
 
@@ -147,6 +161,10 @@ mise run setup
 - Finder で対象ファイルを選択 → `Cmd+I` → 「このアプリケーションで開く」を `OpenInNeovim` に変更 → 「すべてを変更...」で拡張子ごとに固定。複数フォルダ (デスクトップ / 書類 等) で毎回 TCC プロンプトが出るのが煩わしい場合は、システム設定 → プライバシーとセキュリティ → フルディスクアクセスに `OpenInNeovim.app` を追加
 
 各ステップは `mise run brew` / `mise run link` のように個別にも実行できます（詳細は後述の「タスク一覧」参照）。
+
+### Windows (WSL2) / Linux
+
+Windows は WSL2 (Ubuntu + Linuxbrew) で動かします。手順は [docs/WINDOWS.md](docs/WINDOWS.md) を参照。WSL 内でも同じ `mise run setup` が動き、macOS 専用のステップ (`macos-defaults` / `macos-app`) と cask は自動でスキップされます。Windows 専用の設定 (winget での WezTerm 導入等) は `windows/` に隔離していて、macOS には影響しません。
 
 なお、`git/.gitconfig` は `merge.conflictstyle = zdiff3` を使用するため Git 2.35.0 以降を前提としています（Homebrew の git を使っていれば問題ありません）。
 
@@ -161,19 +179,34 @@ mise tasks  # 利用可能なタスク一覧を表示
 | `mise run setup` | 新マシンのセットアップを一括実行（冪等・再実行可） |
 | `mise run link` | シンボリックリンクを作成 |
 | `mise run unlink` | シンボリックリンクを削除 |
-| `mise run brew` | Brewfileの全パッケージをインストール |
+| `mise run doctor` | リンク状態を点検（`symlinks.txt` との差があれば終了コード 1。スキルのディレクトリの管理外エントリは情報として表示。読み取り専用） |
+| `mise run brew` | Brewfileの全パッケージをインストールし、古い依存パッケージを更新 |
 | `mise run brew-add xxx` | パッケージを追加・インストール |
 | `mise run brew-add-cask xxx` | Caskを追加・インストール |
 | `mise run brew-sync` | Brewfile にないインストール済みパッケージを y/N 確認のうえ追記（非公式 tap のパッケージは対象外） |
-| `mise run brew-check` | Brewfile の配布終了パッケージ・非公式 tap と、Brewfile 外の残留物を検出 |
-| `mise run nvim-update` | ヘッドレスで `:Lazy sync` を実行し `lazy-lock.json` をコミット & push |
-| `mise run lazy-commit` | nvim で更新後、`lazy-lock.json` のみをコミット & push |
+| `mise run brew-check` | Brewfile の配布終了パッケージ・非公式 tap と、Brewfile 外の残留物・リンク切れを検出 |
+| `mise run nvim-update` | ヘッドレスで `:Lazy sync` を実行し `lazy-lock.json` の PR を作成（`main` で実行） |
+| `mise run lazy-commit` | nvim で更新後、`lazy-lock.json` のみをコミットして PR を作成（`main` で実行） |
 | `mise run macos-app` | Finder ダブルクリックで Neovim を開くランチャー .app を `~/Applications` に生成 |
 | `mise run macos-defaults` | macOS defaults を適用（キーリピート高速化 / Finder / スクリーンショット / .DS_Store 抑止 / Dock / WezTerm の press-and-hold 無効化） |
+| `mise run claude-json-migrate` | `~/.claude.json` をこのリポジトリへのリンクから実ファイルに戻す（旧構成のマシンで 1 回だけ。Claude Code を終了してから実行。Chrome 拡張を使う場合は Chrome も終了） |
 
 ## パッケージ管理の使い分け
 
 Homebrew / mise / プロジェクトのどれで管理するかは [docs/TOOLCHAIN.md](docs/TOOLCHAIN.md) を参照。
+
+## プラグインの版固定と更新
+
+起動時に実行される zsh (sheldon)・tmux (TPM) プラグインと lazy.nvim 本体は、ブランチ先頭ではなくタグ・コミットで固定している。更新するときは、各リポジトリの最新リリースタグのうち公開から 2 日以上たったものを選ぶ（`git ls-remote --tags <URL>` で確認）。
+
+| 対象 | 固定場所 | 更新手順 |
+| --- | --- | --- |
+| zsh プラグイン | `sheldon/plugins.toml` の `rev`（コメントはタグ） | タグのコミット SHA を `rev` とコメントに書く。`git ls-remote <URL> '<タグ>' '<タグ>^{}'` を実行し、`^{}` の行があればその SHA、なければ（軽量タグ）タグ本体の SHA を使う。次のシェル起動時に `sheldon source` が再取得する（すぐ反映するなら `sheldon lock --update`） |
+| tmux プラグイン | `tmux/tmux.conf` の `@plugin '<user>/<repo>#<タグ>'` | タグを書き換え、`~/.config/tmux/plugins/<repo>` を削除して tmux で prefix + I。TPM は `git clone -b` で取得するためタグ・ブランチのみで、SHA は指定できない |
+| TPM 本体 | `mise.toml` の `tmux-init` の `tpm_rev`（SHA）と、`tmux.conf` の `tmux-plugins/tpm#<タグ>` | 両方を同じ版に揃える。導入済みの `~/.config/tmux/plugins/tpm` は `git -C ... fetch origin` のあと `git -C ... checkout <SHA>` で切り替える |
+| lazy.nvim 本体 | `nvim/lazy-lock.json` の `lazy.nvim` | `mise run nvim-update` で更新される。新規マシンの初回取得でこのコミットが使われる |
+
+既に導入済みのマシンの tmux プラグイン・TPM は、上記の手順をとらない限り今のコミットのまま変わらない。
 
 ## マシンローカル設定
 

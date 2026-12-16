@@ -1,3 +1,4 @@
+-- neo-tree.nvim: サイドバーにファイルツリーを表示する
 vim.api.nvim_create_user_command("LazyGitCurrent", function()
   local path = vim.fn.expand('%:p:h')
   vim.cmd('tabnew | terminal lazygit -p ' .. path)

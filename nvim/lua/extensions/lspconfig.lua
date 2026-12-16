@@ -1,3 +1,4 @@
+-- nvim-lspconfig: LSP サーバーの設定・起動と、診断表示・LSP 操作のキーマップ
 -- NOTE: vim.diagnostic.config はここ 1 箇所に統合する。
 -- 他所（appearance.lua 等）で呼ぶと signs キーごと上書きされアイコンが消える。
 vim.diagnostic.config({

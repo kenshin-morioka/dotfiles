@@ -1,3 +1,4 @@
+-- accelerated-jk.nvim: j/k/h/l を押し続けると移動量が加速する
 require('accelerated-jk').setup {
   mode = 'time_driven',
   enable_deceleration = false,

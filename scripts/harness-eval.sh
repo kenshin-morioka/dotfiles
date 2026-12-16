@@ -77,7 +77,7 @@ while IFS=$'\t' read -r id prompt expect; do
 
   pass=0
   # jq の // は false も既定値に倒すため、== で判定する
-  if [ "$(echo "$json" | jq -r 'if .is_error == false then "ok" else "ng" end')" = "ok" ] && echo "$result" | grep -qE "$expect"; then
+  if [ "$(echo "$json" | jq -r 'if .is_error == false then "ok" else "ng" end')" = "ok" ] && grep -qE "$expect" <<<"$result"; then
     pass=1
     pass_n=$((pass_n + 1))
   fi

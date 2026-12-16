@@ -16,6 +16,12 @@
 | プロジェクトの開発ツール（vite, Vite+ 本体, linter 等） | プロジェクト | プロジェクトのパッケージマネージャ | `package.json` の devDependencies |
 | 言語製のグローバル CLI | 自分 | mise の `npm:` / `go:` / `gem:` / `cargo:` 等のバックエンド | `mise/config.toml` |
 
+## OS ごとの管理
+
+- Linux (WSL2 含む) でも管理元は同じ (Homebrew = Linuxbrew、mise)。cask の無い Linux では `claude-code` / `codex` を mise の `os = ["linux"]` で入れる
+- macOS 専用のパッケージは `homebrew/Brewfile` の `if OS.mac?` で分ける。Brewfile に追記するときは、macOS 専用かどうかを確認する
+- Windows ホスト側のアプリ (WezTerm 等) だけは winget で管理し、宣言は `windows/winget.json` に置く。詳細は [WINDOWS.md](WINDOWS.md)
+
 ## やらないこと
 
 - **Homebrew で言語ランタイムを入れない**: `brew upgrade` で勝手に上がり、プロジェクトごとに切り替えられないため

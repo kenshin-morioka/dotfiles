@@ -3,7 +3,7 @@
 # 環境変数
 # ====================
 # PATH は非対話シェルでも通るよう zsh/.zshenv に集約している
-export COWPATH="$HOME/.cowsay/cows:/opt/homebrew/opt/cowsay/share/cowsay/cows"
+# COWPATH は Homebrew の prefix が決まる brew shellenv の後で設定する (Tools & Environment 節)
 
 # ====================
 # Basic Settings
@@ -14,7 +14,12 @@ limit coredumpsize 0
 # ====================
 # Tools & Environment
 # ====================
-eval "$(/opt/homebrew/bin/brew shellenv)"
+# Homebrew の場所は macOS (Apple Silicon) と Linuxbrew で異なる
+for brew_bin in /opt/homebrew/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+  [[ -x "$brew_bin" ]] && eval "$("$brew_bin" shellenv)" && break
+done
+unset brew_bin
+export COWPATH="$HOME/.cowsay/cows:${HOMEBREW_PREFIX}/opt/cowsay/share/cowsay/cows"
 eval "$(mise activate zsh)"
 eval "$(direnv hook zsh)"
 eval "$(starship init zsh)"
@@ -105,6 +110,7 @@ function select-ai-cli() {
   local selected
   choices=()
   command -v claude &>/dev/null && choices+=(claude)
+  whence -p agy &>/dev/null && choices+=(agy)
   whence -p codex &>/dev/null && choices+=(codex)
   whence -p pi &>/dev/null && choices+=(midna)
   (( ${#choices} > 0 )) || return
@@ -287,6 +293,17 @@ export FZF_ALT_C_COMMAND='fd --type d --hidden --follow --exclude .git'
 # cdr の初期化 (fzf-cdr が `cdr -l` を使うために必要)
 autoload -Uz chpwd_recent_dirs cdr add-zsh-hook
 add-zsh-hook chpwd chpwd_recent_dirs
+
+# WSL: WezTerm が新規タブ・分割で現在のディレクトリを引き継げるよう、プロンプトごとに OSC 7 で通知する。
+# 通知が無いと Windows 側のディレクトリ (/mnt/c/...) で開き、starship の走査もタイムアウトする。
+# ホスト名は localhost にする ($(hostname) では WSL のパスとして解釈されず / で開いた)
+if [[ -n "$WSL_DISTRO_NAME" ]]; then
+  function osc7-cwd() {
+    # shellcheck disable=SC1003
+    printf '\033]7;file://localhost%s\033\\' "${PWD// /%20}"
+  }
+  add-zsh-hook precmd osc7-cwd
+fi
 
 # shellcheck disable=SC2153
 function fzf-get-destination-from-cdr() {

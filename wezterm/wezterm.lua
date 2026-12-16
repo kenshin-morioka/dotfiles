@@ -1,14 +1,36 @@
 local wezterm = require("wezterm")
+
+-- WEZTERM_CONFIG_FILE で設定ファイルを直接指定した場合 (Windows から WSL 内のリポジトリを参照する構成)、
+-- WezTerm はその親ディレクトリを require の探索パスに入れないため、自前で追加する
+local config_dir = wezterm.config_file:match("^(.*)[/\\][^/\\]*$")
+if config_dir then
+	package.path = config_dir .. "/?.lua;" .. config_dir .. "/?/init.lua;" .. package.path
+end
+
 local format = require("format")
 local config = wezterm.config_builder()
 
 config.max_fps = 120
 config.automatically_reload_config = true
 config.font_size = 15.0
+-- macOS の WezTerm は CoreText 経由の CJK フォールバックが効かず「帰」などが豆腐になることがあるため、
+-- ヒラギノを明示する。先頭の JetBrains Mono は内蔵の既定フォント
+if wezterm.target_triple:find("darwin") then
+	config.font = wezterm.font_with_fallback({ "JetBrains Mono", "Hiragino Sans" })
+end
 -- use_ime = true は macOS の PressAndHold と競合しキー長押し後に文字入力不能になる
 -- (macOS 26.5 以降)。`make macos-defaults` で PressAndHold の無効化が必要
 config.use_ime = true
 config.macos_window_background_blur = 20
+-- Windows では WSL2 の Ubuntu を既定のドメインにして、起動時に WSL のホームでシェルを開く
+if wezterm.target_triple:find("windows") then
+	-- ディストリ名は windows/setup.ps1 が WEZTERM_WSL_DISTRO に設定する (未設定なら Ubuntu)
+	local distro = os.getenv("WEZTERM_WSL_DISTRO") or "Ubuntu"
+	config.wsl_domains = {
+		{ name = "WSL:" .. distro, distribution = distro, default_cwd = "~" },
+	}
+	config.default_domain = "WSL:" .. distro
+end
 config.window_decorations = "RESIZE"
 config.show_new_tab_button_in_tab_bar = false
 config.tab_max_width = 32

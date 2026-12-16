@@ -4,3 +4,6 @@ reviews:
   auto_review:
     enabled: true
     drafts: false
+    # submodule の参照更新だけの PR はレビュー対象の差分がないため除外する
+    ignore_title_keywords:
+      - "chore: agents"

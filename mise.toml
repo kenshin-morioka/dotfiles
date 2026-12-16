@@ -14,11 +14,16 @@ shell = "bash -c"
 quiet = true
 run = '''
 set -euo pipefail
-echo "🚀 セットアップを開始します..."
-# Homebrew は前提条件。未インストールなら明確に案内して中断する（自動インストールはしない）
+platform=$("$MISE_PROJECT_ROOT/scripts/platform.sh")
+echo "🚀 セットアップを開始します... ($platform)"
+# Homebrew (Linux では Linuxbrew) は前提条件。未インストールなら明確に案内して中断する（自動インストールはしない）
 if ! command -v brew >/dev/null 2>&1; then
   echo "❌ Homebrew がインストールされていません"
-  echo "   以下を実行してから再度 mise run setup を実行してください:"
+  if [ "$platform" != macos ]; then
+    echo "   Linuxbrew の前提パッケージを先に入れてください (docs/WINDOWS.md 参照):"
+    echo "   sudo apt install -y build-essential procps curl file git zsh locales"
+  fi
+  echo "   以下を実行してから再度 mise run setup を実行してください (Linux ではインストーラが表示する shellenv の設定も必要です):"
   echo '   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
   exit 1
 fi
@@ -30,8 +35,12 @@ git -C "$MISE_PROJECT_ROOT" config submodule.recurse true
 # 雛形から生成する git 追跡外ファイルは、link より先に作っておく (無いと link で skip される)
 mise run codex-init
 mise run link
-mise run macos-defaults
-mise run macos-app
+if [ "$platform" = macos ]; then
+  mise run macos-defaults
+  mise run macos-app
+else
+  mise run linux-check
+fi
 # fzf キーバインド: install スクリプトは ~/.fzf.zsh を同内容で再生成するだけなので再実行しても安全（冪等）。
 # --no-update-rc により rc ファイルへの追記を抑止する（.zshrc はリポジトリへのシンボリックリンクのため、書き換えられると差分が発生する）。
 echo "🔑 fzf キーバインドをセットアップ中..."
@@ -47,6 +56,14 @@ mise install tflint
 # aws-mcp が shim (~/.local/share/mise/shims/mcp-proxy-for-aws) を参照するため、同様に明示的にインストールする
 echo "🔧 mcp-proxy-for-aws をインストール中..."
 mise install "pypi:mcp-proxy-for-aws"
+# nvim の ruby_lsp (Mason が gem で入れる) に Ruby が必要なため、新しいマシンでも入れておく
+echo "🔧 ruby をインストール中..."
+mise install ruby
+# macOS では Homebrew cask で入る claude-code / codex を、Linux では mise (mise/config.toml の os = ["linux"]) で入れる
+if [ "$platform" != macos ]; then
+  echo "🔧 claude-code / codex をインストール中..."
+  mise install node "npm:@anthropic-ai/claude-code" "npm:@openai/codex"
+fi
 # 警告や確認が他の出力に埋もれないよう最後に実行する
 mise run brew-sync
 mise run brew-check
@@ -81,6 +98,93 @@ mkdir -p "$HOME/.ssh/sockets"
 chmod 700 "$HOME/.ssh/sockets"
 '''
 
+# 旧構成の ~/.claude.json (このリポジトリの claude.json へのリンク) を実ファイルに戻す。
+# 実行中の Claude Code は差し替え前の実体へ書き続けてファイルが分かれるおそれがあるため、
+# pull 後などに自動で走る link には組み込まず、Claude Code を終了してから明示的に実行する
+[tasks.claude-json-migrate]
+description = "~/.claude.json をリポジトリへのリンクから実ファイルに戻す (Claude Code を終了してから実行。Chrome 拡張を使う場合は Chrome も終了)"
+shell = "bash -c"
+quiet = true
+run = '''
+set -euo pipefail
+dst="$HOME/.claude.json"
+src="$MISE_PROJECT_ROOT/claude.json"
+# Claude Code が同じ場所に作る一時ファイルが残っていれば知らせる
+report_leftovers() {
+  local leftovers
+  leftovers=$(find "$MISE_PROJECT_ROOT" -maxdepth 1 -name 'claude.json.tmp.*' -exec printf '   %s\n' {} +)
+  if [ -n "$leftovers" ]; then
+    echo "⚠️  Claude Code の一時ファイルが残っています。不要なら削除してください:" >&2
+    echo "$leftovers" >&2
+  fi
+}
+if [ ! -L "$dst" ]; then
+  if [ ! -e "$dst" ] && [ -e "$src" ]; then
+    # ~/.claude.json が無く、リポジトリ側にだけ残っている。そのコピーが唯一の可能性があるので消すよう促さない
+    echo "❌ ~/.claude.json がありません。$src が唯一のコピーの可能性があるため、内容を確認して必要なら ~/.claude.json に移してください" >&2
+    report_leftovers
+    exit 1
+  fi
+  echo "✅ ~/.claude.json はリンクではないため、移行は不要です"
+  # 内容が ~/.claude.json と同じとは限らないため自動では消さない
+  [ ! -e "$src" ] || echo "⚠️  $src が残っています。不要なら削除してください" >&2
+  report_leftovers
+  exit 0
+fi
+# 文字列の完全一致に加え、相対パスのリンクや親ディレクトリ経由のリンクも同じファイルとして扱う
+if [ "$(readlink "$dst")" != "$src" ] && ! [ "$dst" -ef "$src" ]; then
+  echo "❌ ~/.claude.json が $src 以外を指しています ($(readlink "$dst"))。手動で確認してください" >&2
+  exit 1
+fi
+if [ ! -f "$src" ]; then
+  echo "❌ リンク先の $src がありません" >&2
+  exit 1
+fi
+if ! command -v pgrep >/dev/null 2>&1; then
+  echo "❌ pgrep が無いため、Claude Code が実行中か確認できません" >&2
+  exit 1
+fi
+# 自分のユーザーのプロセスだけを見る。macOS の pgrep は既定で自分の祖先 (この移行を実行している
+# Claude Code 自身) を結果から外すため -a で含める。Linux (procps) は祖先を外さず、-a は別の意味
+# (コマンドラインを表示) なので付けない
+rc=0
+if [ "$(uname)" = "Darwin" ]; then
+  pids=$(pgrep -a -u "$(id -u)" -x 'claude|claude\.exe') || rc=$?
+else
+  pids=$(pgrep -u "$(id -u)" -x 'claude|claude\.exe') || rc=$?
+fi
+if [ "$rc" -eq 0 ]; then
+  echo "❌ 実行中の Claude Code があるため中止しました。すべて終了してから再実行してください" >&2
+  # 一覧は参考表示 (pgrep の後に終了したプロセスがあると ps が失敗するため無視する)
+  ps -o pid=,args= -p "$(echo "$pids" | paste -sd, -)" >&2 || true
+  exit 1
+elif [ "$rc" -ne 1 ]; then
+  echo "❌ Claude Code が実行中か確認できませんでした (pgrep の終了コード: $rc)" >&2
+  exit 1
+fi
+# 先に複製して検証し、最後に rename でリンクを差し替える (途中で失敗してもリンクと元ファイルはそのまま残る)
+tmp=$(mktemp "$dst.migrate.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+cp "$src" "$tmp"
+chmod 600 "$tmp"
+if ! cmp -s "$src" "$tmp"; then
+  echo "❌ 複製の検証に失敗しました。何も変更していません" >&2
+  exit 1
+fi
+mv -f "$tmp" "$dst"
+if [ -L "$dst" ] || ! cmp -s "$src" "$dst"; then
+  echo "❌ 差し替え後の検証に失敗しました。$src は残しています" >&2
+  exit 1
+fi
+echo "✅ ~/.claude.json を実ファイルに戻しました"
+# 公開リポジトリの作業ツリーに機密を残さないよう、同じ内容だと確かめた元ファイルを消す
+# (消した直後の電源断で新ファイルが未反映のまま元ファイルだけ失われないよう、先にディスクへ書き出す)
+sync
+rm "$src"
+echo "🗑️  $src を削除しました"
+report_leftovers
+'''
+
 [tasks.link]
 description = "シンボリックリンクを作成"
 depends = ["ssh-migrate"]
@@ -89,10 +193,20 @@ quiet = true
 run = '''
 set -euo pipefail
 echo "🔗 シンボリックリンクを作成中..."
+# 既存の実ファイル・実ディレクトリの退避先。リンク先と同じ場所に置くと、スキルのディレクトリ等では
+# 退避物が別のスキルとして読み込まれるため、ツールがスキャンしない XDG state 配下に置く
+backup_root="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/backup/$(date +%Y%m%d%H%M%S)"
 link_one() {
   local src="$1" dst="$2"
   if [ -e "$dst" ] && [ ! -L "$dst" ]; then
-    local backup="$dst.backup.$(date +%Y%m%d%H%M%S)"
+    local backup="$backup_root/${dst#"$HOME"/}" n=1
+    # 同じ秒に再実行しても既存の退避物を上書き・入れ子にしないよう、重複したら連番を付ける
+    while [ -e "$backup" ] || [ -L "$backup" ]; do
+      backup="$backup_root/${dst#"$HOME"/}.$n"
+      n=$((n + 1))
+    done
+    # 退避物 (~/.ssh/config など) を他のユーザーから読めないよう、新規に作るディレクトリは 700 にする
+    (umask 077 && mkdir -p "$(dirname "$backup")")
     mv "$dst" "$backup"
     echo "  📦 既存の $dst を $backup に退避しました"
   fi
@@ -100,7 +214,8 @@ link_one() {
   ln -snf "$src" "$dst"
   echo "  リンク作成: $dst -> $src"
 }
-grep -Ev '^[[:space:]]*(#|$)' "$MISE_PROJECT_ROOT/symlinks.txt" | while IFS=: read -r dst src; do
+# 実行中のプラットフォームに該当する行だけを対象にする (scripts/list-symlinks.sh)
+"$MISE_PROJECT_ROOT/scripts/list-symlinks.sh" | while IFS=: read -r dst src; do
   dst="$HOME/$dst"
   src="$MISE_PROJECT_ROOT/$src"
   # 末尾 `*` は配下のエントリを個別にリンクする (symlinks.txt 冒頭のコメント参照)
@@ -123,6 +238,10 @@ grep -Ev '^[[:space:]]*(#|$)' "$MISE_PROJECT_ROOT/symlinks.txt" | while IFS=: re
   fi
   link_one "$src" "$dst"
 done
+# 旧構成の ~/.claude.json のリンクは、Claude Code の実行中に差し替えないよう案内だけ出す (claude-json-migrate 参照)
+if [ -L "$HOME/.claude.json" ] && { [ "$(readlink "$HOME/.claude.json")" = "$MISE_PROJECT_ROOT/claude.json" ] || [ "$HOME/.claude.json" -ef "$MISE_PROJECT_ROOT/claude.json" ]; }; then
+  echo "⚠️  ~/.claude.json がリポジトリの claude.json へのリンクのままです。Claude Code をすべて終了 (Chrome 拡張を使う場合は Chrome も終了) してから mise run claude-json-migrate を実行してください" >&2
+fi
 '''
 
 [tasks.unlink]
@@ -132,7 +251,8 @@ quiet = true
 run = '''
 set -euo pipefail
 echo "❌ シンボリックリンクを削除中..."
-grep -Ev '^[[:space:]]*(#|$)' "$MISE_PROJECT_ROOT/symlinks.txt" | while IFS=: read -r dst src; do
+# 実行中のプラットフォームに該当する行だけを対象にする (scripts/list-symlinks.sh)
+"$MISE_PROJECT_ROOT/scripts/list-symlinks.sh" | while IFS=: read -r dst src; do
   dst="$HOME/$dst"
   src="$MISE_PROJECT_ROOT/$src"
   # 末尾 `*` の行はリンク先ディレクトリ内のうち、その行の元ディレクトリ配下の同名エントリを指すリンクだけを削除する
@@ -157,23 +277,50 @@ grep -Ev '^[[:space:]]*(#|$)' "$MISE_PROJECT_ROOT/symlinks.txt" | while IFS=: re
 done
 '''
 
+[tasks.doctor]
+description = "リンク状態を点検（定義との差と、スキルのディレクトリの管理外エントリ。読み取り専用）"
+shell = "bash -c"
+quiet = true
+run = '''
+"$MISE_PROJECT_ROOT/scripts/doctor.sh"
+'''
+
 # --------------------------------------
 # Homebrew
 #
 [tasks.brew]
-description = "全パッケージをインストール"
+description = "全パッケージをインストールし、古い依存パッケージを更新"
 shell = "bash -c"
 quiet = true
 run = '''
 set -euo pipefail
 echo "🍺 パッケージをインストール中..."
-brew bundle --file="$MISE_PROJECT_ROOT/homebrew/Brewfile"
+brewfile="$MISE_PROJECT_ROOT/homebrew/Brewfile"
+brew bundle --file="$brewfile"
+# brew bundle は Brewfile 記載のパッケージしか更新しない。依存ライブラリ (llhttp 等) だけが先に上がり
+# 依存する側 (libgit2 等) が古いまま残ると dyld: Library not loaded で sheldon 等が動かなくなるため、依存も更新する
+formulae=$(brew bundle list --formula --file="$brewfile")
+# その OS 向けの formula が 0 件だと brew deps が引数なしで失敗するため飛ばす
+[ -n "$formulae" ] || exit 0
+# shellcheck disable=SC2086  # 改行区切りのパッケージ名を引数に展開する
+deps=$(brew deps --formula --full-name --union $formulae | sort)
+# --quiet はエイリアスで入れた formula をエイリアス名 (openssl 等) で出し、brew deps の正規名と一致しないため JSON の正規名を使う
+outdated=$(brew outdated --formula --json=v2 | jq -r '.formulae[].name' | sort)
+# pin 済みの formula を名指しで brew upgrade すると exit 1 になり setup が止まるため除く
+pinned=$(brew list --formula --pinned | sort)
+targets=$(comm -12 <(echo "$deps") <(echo "$outdated") | comm -23 - <(echo "$pinned"))
+if [ -n "$targets" ]; then
+  echo "⬆️  古い依存パッケージを更新中..."
+  # brew bundle と同じく確認プロンプトを出さない (setup が [y/n] で止まらないように)
+  # shellcheck disable=SC2086
+  HOMEBREW_NO_ASK=1 brew upgrade --formula $targets
+fi
 '''
 
 # インストール済みマシンでは brew bundle がスキップされるため、新規マシンで初めて
-# 失敗する問題 (非公式 tap・配布終了パッケージ) と、Brewfile 外の残留物をここで検出する
+# 失敗する問題 (非公式 tap・配布終了パッケージ) と、Brewfile 外の残留物・リンク切れをここで検出する
 [tasks.brew-check]
-description = "Brewfile の配布終了パッケージ・非公式 tap と、Brewfile 外の残留物を検出"
+description = "Brewfile の配布終了パッケージ・非公式 tap と、Brewfile 外の残留物・リンク切れを検出"
 shell = "bash -c"
 quiet = true
 run = '''
@@ -193,7 +340,9 @@ fi
 # deprecated / disabled なパッケージは配布終了 (予定) で、新規インストールが失敗しうる
 status_filter='"\(.name // .token) (\(if .disabled then "disabled" else "deprecated" end): \(.disable_reason // .deprecation_reason // "理由不明"))"'
 formulae=$(brew bundle list --formula --file="$brewfile")
-casks=$(brew bundle list --cask --file="$brewfile")
+# cask は macOS 専用 (Linuxbrew には無い)
+casks=""
+[ "$(uname -s)" != Darwin ] || casks=$(brew bundle list --cask --file="$brewfile")
 # パイプラインやコマンド置換の中では brew info の失敗で止まらず、チェックが素通りするため個別に代入する
 formula_info='{"formulae":[],"casks":[]}'
 cask_info='{"formulae":[],"casks":[]}'
@@ -201,7 +350,7 @@ cask_info='{"formulae":[],"casks":[]}'
 [ -z "$formulae" ] || formula_info=$(brew info --json=v2 --formula $formulae)
 # shellcheck disable=SC2086
 [ -z "$casks" ] || cask_info=$(brew info --json=v2 --cask $casks)
-deprecated=$(printf '%s\n' "$formula_info" "$cask_info" | jq -r "(.formulae + .casks)[] | select(.deprecated or .disabled) | $status_filter")
+deprecated=$(printf '%s\n' "$formula_info" "$cask_info" | jq -r "(.formulae + (.casks // []))[] | select(.deprecated or .disabled) | $status_filter")
 if [ -n "$deprecated" ]; then
   echo "❌ Brewfile に配布終了 (予定) のパッケージがあります。代替へ移行してください:"
   echo "$deprecated" | sed 's/^/   /'
@@ -211,17 +360,37 @@ fi
 # Brewfile 外の残留物は、このマシンでだけ動いて新規マシンで再現しない状態の原因になる
 extra_taps=$(comm -23 <(brew tap | grep -v '^homebrew/' | sort) <(echo "$taps" | sort))
 extra_formulae=$(comm -23 <(brew list --formula --full-name --installed-on-request | sort) <(echo "$formulae" | sort))
-extra_casks=$(comm -23 <(brew list --cask | sort) <(echo "$casks" | sort))
+extra_casks=""
+[ "$(uname -s)" != Darwin ] || extra_casks=$(comm -23 <(brew list --cask | sort) <(echo "$casks" | sort))
 if [ -n "$extra_taps$extra_formulae$extra_casks" ]; then
   echo "⚠️  Brewfile にないパッケージがインストールされています (不要なら brew bundle cleanup --force --file=$brewfile で削除、必要なら mise run brew-sync で追記):"
   [ -z "$extra_taps" ] || echo "$extra_taps" | sed 's/^/   tap  /'
   [ -z "$extra_formulae" ] || echo "$extra_formulae" | sed 's/^/   brew /'
   [ -z "$extra_casks" ] || echo "$extra_casks" | sed 's/^/   cask /'
 fi
-installed_deprecated=$(brew info --installed --json=v2 | jq -r "(.formulae + .casks)[] | select(.deprecated or .disabled) | $status_filter")
+installed_deprecated=$(brew info --installed --json=v2 | jq -r "(.formulae + (.casks // []))[] | select(.deprecated or .disabled) | $status_filter")
 if [ -n "$installed_deprecated" ]; then
   echo "⚠️  配布終了 (予定) のパッケージがインストールされています:"
   echo "$installed_deprecated" | sed 's/^/   /'
+fi
+# 依存ライブラリだけ先に更新されると、依存する側が古い共有ライブラリを参照したまま壊れる (dyld: Library not loaded)。
+# linkage は開発者向けコマンドで、そのまま実行すると developer mode が永続的に ON になる (brew update が stable tag でなく
+# 最新コミットを追う) ため HOMEBREW_DEVELOPER をこのコマンドにだけ渡す。--test は依存宣言漏れでも失敗扱いになるため使わない。
+# HOMEBREW_COLOR が設定された環境で色コードが混ざると見出しの照合が外れるため、色を無効にする。
+# 警告のためのチェックなので、brew linkage 自体の失敗 (developer mode では非推奨 API の警告もエラーになる) では止めない
+if linkage=$(HOMEBREW_DEVELOPER=1 HOMEBREW_NO_COLOR=1 brew linkage); then
+  # formula が 1 件だけのとき brew linkage は見出し (==> Checking <formula> linkage) を出さないため、その 1 件を初期値にする
+  first_formula=$(brew list --formula | sed -n 1p)
+  broken_linkage=$(echo "$linkage" | awk -v formula="$first_formula" '
+    /^==> Checking .* linkage$/ { formula = $3; next }
+    /^[^ ].*:$/ { broken = ($0 == "Missing libraries:" || $0 == "Broken dependencies:"); next }
+    broken && /^  / { sub(/^ +/, ""); print formula ": " $0 }')
+  if [ -n "$broken_linkage" ]; then
+    echo "⚠️  依存ライブラリが見つからない formula があります (brew upgrade <formula> で直らなければ bottle の更新待ち、または brew reinstall --build-from-source <formula>):"
+    echo "$broken_linkage" | sed 's/^/   /'
+  fi
+else
+  echo "⚠️  brew linkage に失敗したため、リンク切れを確認できませんでした"
 fi
 
 if [ "$errors" -ne 0 ]; then
@@ -257,6 +426,10 @@ run = '''
 set -euo pipefail
 brewfile="$MISE_PROJECT_ROOT/homebrew/Brewfile"
 pkg="$usage_pkg"
+if [ "$(uname -s)" != Darwin ]; then
+  echo "❌ cask は macOS 専用です"
+  exit 1
+fi
 if grep -q "^cask \"$pkg\"" "$brewfile"; then
   echo "⚠️  $pkg は既にBrewfileに存在します"
 else
@@ -277,8 +450,8 @@ brewfile="$MISE_PROJECT_ROOT/homebrew/Brewfile"
 # 非公式 tap のパッケージは新規マシンで trust 必須で失敗するため対象外にする
 new_formulae=$(comm -23 <(brew list --formula --full-name --installed-on-request | grep -v / | sort) <(brew bundle list --formula --file="$brewfile" | sort))
 new_casks=$(comm -23 \
-  <(brew info --installed --json=v2 | jq -r '.casks[] | select(.tap == "homebrew/cask") | .token' | sort) \
-  <(brew bundle list --cask --file="$brewfile" | sort))
+  <(brew info --installed --json=v2 | jq -r '(.casks // [])[] | select(.tap == "homebrew/cask") | .token' | sort) \
+  <([ "$(uname -s)" = Darwin ] && brew bundle list --cask --file="$brewfile" | sort))
 if [ -z "$new_formulae$new_casks" ]; then
   echo "✅ Brewfile とインストール済みパッケージに差分はありません"
   exit 0
@@ -303,7 +476,8 @@ echo "✅ Brewfile に追記しました。必要ならグループ分けを整�
 # Neovim
 #
 [tasks.nvim-update]
-description = "Neovim プラグインを更新してコミット & push まで実行"
+description = "Neovim プラグインを更新して lazy-lock.json の PR を作成"
+depends = ["require-main-branch"]
 shell = "bash -c"
 quiet = true
 run = '''
@@ -314,13 +488,14 @@ mise run lazy-commit
 '''
 
 [tasks.lazy-commit]
-description = "nvim/lazy-lock.json の変更だけをコミット & push"
+description = "nvim/lazy-lock.json の変更だけをコミットして PR を作成"
+depends = ["require-main-branch"]
 shell = "bash -c"
 quiet = true
 run = '''
 set -euo pipefail
 cd "$MISE_PROJECT_ROOT"
-other_changes=$(git status --porcelain | grep -v 'nvim/lazy-lock.json' || true)
+other_changes=$(git status --porcelain --ignore-submodules | grep -v 'nvim/lazy-lock.json' || true)
 if [ -n "$other_changes" ]; then
   echo "❌ lazy-lock.json 以外の変更があります:"
   echo "$other_changes"
@@ -330,10 +505,46 @@ if git diff --quiet -- nvim/lazy-lock.json && git diff --cached --quiet -- nvim/
   echo "✅ lazy-lock.json に変更なし"
   exit 0
 fi
-git add nvim/lazy-lock.json
-git commit -m "lazy update"
-git push origin HEAD
-echo "✅ lazy update を push しました"
+owner=$(git remote get-url origin | sed -E 's#^.*github\.com[:/]([^/]+)/.*$#\1#')
+GH_TOKEN=$(gh auth token --user "$owner")
+export GH_TOKEN
+branch="chore-lazy-update-$(date +%Y%m%d-%H%M%S)"
+pr_args=(--base main --head "$branch" --title "lazy update" --body "nvim/lazy-lock.json を更新する")
+on_error() {
+  git switch main
+  if [ -n "$(git log --oneline "main..$branch")" ]; then
+    echo "❌ PR の作成まで完了しませんでした。コミットは $branch に残っています。main で次を実行して再開してください:"
+    printf '  git push -u origin %q\n' "$branch"
+    printf '  GH_TOKEN=$(gh auth token --user %q) gh pr create' "$owner"
+    printf ' %q' "${pr_args[@]}"
+    echo
+  else
+    git branch -D "$branch"
+    echo "❌ コミット前に失敗しました。lazy-lock.json の変更は main に残っています。原因を直して再実行してください"
+  fi
+}
+git switch -c "$branch"
+trap on_error ERR
+git commit --only -m "lazy update" -- nvim/lazy-lock.json
+git push -u origin "$branch"
+gh pr create "${pr_args[@]}"
+trap - ERR
+git switch main
+echo "✅ lazy update の PR を作成しました"
+'''
+
+[tasks.require-main-branch]
+# nvim-update / lazy-commit の内部ステップ (単体で使う場面がないため一覧から隠す)
+hide = true
+shell = "bash -c"
+quiet = true
+run = '''
+set -euo pipefail
+current_branch=$(git branch --show-current)
+if [ "$current_branch" != "main" ]; then
+  echo "❌ main ブランチで実行してください (現在: $current_branch)"
+  exit 1
+fi
 '''
 
 # --------------------------------------
@@ -352,7 +563,11 @@ if [ -d "$tpm_dir" ]; then
   echo "⚠️  TPM は既にインストール済みです: $tpm_dir"
 else
   echo "📦 TPM をクローン中..."
+  # タグ付け替えの影響を受けないよう、コミット SHA で固定する (tmux/tmux.conf の @plugin の tpm と同じ v3.1.0)
+  tpm_rev="7bdb7ca33c9cc6440a600202b50142f401b6fe21"
   git clone https://github.com/tmux-plugins/tpm "$tpm_dir"
+  # 固定版に切り替えられなかったら、未固定のまま「導入済み」と扱われないよう取得物を消して止める
+  git -C "$tpm_dir" -c advice.detachedHead=false checkout "$tpm_rev" || { rm -rf "$tpm_dir"; exit 1; }
   echo "✅ TPM をインストールしました。tmux 起動後に prefix + I でプラグインを取得してください"
 fi
 '''
@@ -366,6 +581,10 @@ shell = "bash -c"
 quiet = true
 run = '''
 set -euo pipefail
+if [ "$(uname -s)" != Darwin ]; then
+  echo "❌ macOS 専用のタスクです"
+  exit 1
+fi
 app_name="OpenInNeovim"
 app_dst="$HOME/Applications/$app_name.app"
 app_src="$MISE_PROJECT_ROOT/macos/$app_name.applescript"
@@ -402,6 +621,29 @@ echo "   Finder で対象ファイルを右クリック → 情報を見る → 
 description = "macOS の defaults を適用 (WezTerm の PressAndHold 無効化等)"
 quiet = true
 run = 'bash "$MISE_PROJECT_ROOT/macos/defaults.sh"'
+
+[tasks.linux-check]
+# setup の内部ステップ (単体で使う場面がないため一覧から隠す)
+hide = true
+description = "Linux / WSL の前提 (zsh・ロケール・Windows 側クリップボード連携) を確認して警告する"
+shell = "bash -c"
+quiet = true
+run = '''
+set -euo pipefail
+warn() { echo "⚠️  $1"; }
+command -v zsh >/dev/null 2>&1 || warn "zsh がありません: sudo apt install -y zsh"
+case "${SHELL:-}" in
+  */zsh) ;;
+  *) warn "ログインシェルが zsh ではありません: chsh -s \"$(command -v zsh || echo /usr/bin/zsh)\"" ;;
+esac
+# zsh/.zshenv が LC_ALL=en_US.UTF-8 を指定するため、未生成だと警告が出る
+locale -a 2>/dev/null | grep -Ei '^en_US\.utf-?8$' >/dev/null || warn "en_US.UTF-8 ロケールがありません: sudo locale-gen en_US.UTF-8"
+if [ "$("$MISE_PROJECT_ROOT/scripts/platform.sh")" = wsl ]; then
+  # tmux のコピーと Neovim のクリップボードが Windows 側のクリップボードを使うために必要
+  command -v win32yank.exe >/dev/null 2>&1 || warn "win32yank.exe がありません。Windows 側で windows/setup.ps1 を実行してください"
+fi
+echo "✅ Linux の前提を確認しました"
+'''
 
 [tasks.codex-init]
 # setup の内部ステップ (単体で使う場面がないため一覧から隠す)
