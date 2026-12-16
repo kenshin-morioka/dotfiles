@@ -18,7 +18,7 @@
 
 - `~/.claude/skills/<name>` と `~/.agents/skills/<name>` は `agents/skills/` のスキルをスキル単位でリンク。`~/.claude/skills/synced/` だけは Claude Code 管理の実ディレクトリでリンク対象外
 - `~/.claude/CLAUDE.md`・`~/.codex/AGENTS.md`・`~/.pi/agent/AGENTS.md` はすべて `agents/AGENTS.md` を指す
-- `~/.claude.json`（`claude.json`）は .gitignore 対象。リンクは張られるが内容は各マシンで管理する
+- `~/.claude.json` はリンクせず、各マシンの実ファイルのまま使う（機密を含み、Claude Code がリンク先と同じ場所に一時ファイルを作るため）。旧構成のリンクは `mise run claude-json-migrate` で実ファイルに戻す
 - `agents/claude/settings.json` は agents 側で追跡する（他のマシンで clone したときに hook 等の設定をすぐ使えるようにするため）
 
 ## AI エージェント設定（agents/）
