@@ -37,31 +37,14 @@ AI エージェントの設定はすべて `agents/` に置く。`agents/` は�
 
 ## pre-commit フック
 
-このリポジトリには以下の pre-commit フックが設定されている。コミット前に自動実行される。
+コミット時に、lint・秘密情報の検出・追跡禁止ファイルの検査が自動で走る（一覧は `.pre-commit-config.yaml`）。失敗したら出力に従って直す。lint の規約や追跡禁止ファイルは、ここには書かない。
 
-- **typos**: スペルチェック（`.typos.toml` で除外設定あり）
-- **selene**: Lua リンター（nvim 配下の `.lua` ファイル対象）
-- **shellcheck**: シェルスクリプトリンター
-- **jsonlint**: JSON バリデーション
-- **markdownlint**: Markdown リンター（`.markdownlint.json` でルール設定あり）
-- **gitleaks**: シークレット検出
-- **trailing-whitespace / end-of-file-fixer**: 空白・改行修正
-- **check-yaml**: YAML バリデーション
-- **check-added-large-files**: 大きなファイルの混入防止
 - **relink**: pull (post-merge)・ブランチ切り替え (post-checkout) 後に `mise run link` を実行し、新規スキル等のリンクを反映する。worktree では実行しない
-
-## .gitignore で管理対象外のファイル
-
-以下のファイルは意図的にgit追跡対象外にしている。**絶対に .gitignore から除外しないこと。**
-
-- `agents/` 配下のローカル専用ファイル（`codex/dotfiles.config.toml`、`hooks/*.disabled` 等）— submodule 側の `.gitignore` で除外
-- `git/.gitconfig.local` — Git認証情報等のローカル設定
 
 ## 変更時に連動して更新が必要なもの
 
 以下の対応を忘れないこと。関連する変更を行った場合は、必ずセットで更新すること。
 
-- **キーバインド追加・変更時** → `docs/CHEATSHEET.md` を必ず同時に更新する
 - **全プロジェクト共通ルールを hook / permissions に移したとき** → `agents/hooks/` にスクリプトを置き、`agents/claude/settings.json` に登録する。`~/.codex/hooks.json`（git 追跡外）への登録手順は PR 本文に書く。Codex 側は登録後に `/hooks` で trust が必要
 - **新しいツール導入時** → 管理元は `docs/TOOLCHAIN.md` に従う。Homebrew 管理なら `homebrew/Brewfile` に追加（`mise run brew-add` 使用）、言語製のグローバル CLI なら `mise/config.toml` に `npm:` 等のバックエンドで追加する
 - **言語ランタイムのバージョン変更時** → `mise/config.toml` を更新する
@@ -72,28 +55,11 @@ AI エージェントの設定はすべて `agents/` に置く。`agents/` は�
 
 ## ファイル編集時の注意
 
-### Lua ファイル（nvim/, wezterm/）
+### Lua ファイル（nvim/）
 
-- selene リンターを通過すること
 - nvim の設定は lazy.nvim のプラグイン管理構造（`lua/extensions/` 配下）に従うこと
-
-### シェルスクリプト（zsh/）
-
-- shellcheck を通過すること
-
-### Markdown ファイル
-
-- markdownlint を通過すること
-- コードブロックには言語指定を付けること（MD040）
-- コードブロックの前後には空行を入れること（MD031）
-- リストのインデントは2スペース（MD007）
 
 ### Brewfile（homebrew/Brewfile）
 
 - パッケージ追加は `mise run brew-add <名前>` または `mise run brew-add-cask <名前>` を使用すること
 - 直接 Brewfile を手動編集した場合は `brew bundle --file=homebrew/Brewfile` で整合性を確認すること
-
-## 検証
-
-変更後は、変更内容に応じた lint・設定ファイルの検証・動作確認を行う。
-コミット前には上記の pre-commit フックが通ることを確認する。

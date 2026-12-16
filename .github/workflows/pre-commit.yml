@@ -13,6 +13,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # skip-cheatsheet-sync ラベルの付け外しでも実行し直す
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -36,6 +38,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # cheatsheet-sync が PR の比較元との差分を取るため、履歴を全件取得する
+          fetch-depth: 0
 
       - name: Install lint tools
         run: |
@@ -71,3 +76,11 @@ jobs:
 
       - name: Run pre-commit on all files
         run: pre-commit run --all-files --show-diff-on-failure
+
+      # --all-files では staged が無く cheatsheet-sync が常に通るため、PR では比較元との差分で検査する
+      - name: Check cheatsheet sync against PR base
+        # キーバインドに関係しない変更は skip-cheatsheet-sync ラベルを付けて飛ばす (ローカルの SKIP=cheatsheet-sync は CI に引き継がれない)
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'skip-cheatsheet-sync')
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: pre-commit run cheatsheet-sync --from-ref "origin/$BASE_REF" --to-ref HEAD --show-diff-on-failure
