@@ -8,7 +8,8 @@
 # - GATE_TEST_BASH=/bin/bash のように指定すると、hook とスタブをその bash で動かす (macOS の bash 3.2 での確認用。
 #   bats 自体は bash 3.2 だと日本語のテスト名を扱えないため、bats は別の bash で動かす)
 # hook の本文は hook の実行時に展開させるため、単一引用符で渡している
-# shellcheck disable=SC2016
+# 各テストは別のサブシェルで動くため、テストごとの export を「失われる変更」とする指摘は当たらない
+# shellcheck disable=SC2016,SC2030,SC2031
 
 bats_require_minimum_version 1.5.0
 
@@ -328,4 +329,36 @@ make_min_path() {
   run git commit -qm misspelled
   [ "$status" -ne 0 ]
   [[ "$output" == *"typos"*"Failed"* ]]
+}
+
+@test "実物の pre-commit で、デバッガ呼び出しの消し忘れを止め、通常の出力は通す" {
+  PATH=$ORIG_PATH command -v pre-commit >/dev/null || skip "pre-commit が無い"
+  export PATH="$BASH_BIN:$ORIG_PATH"
+  export PRE_COMMIT_HOME="${PRE_COMMIT_HOME:-$ORIG_HOME/.cache/pre-commit}"
+  export SKIP=gitleaks,typos,shellcheck
+
+  # 出力やコメント・文字列の中の語は止めない
+  printf 'puts "debugger を使わない"\n# binding.pry は消すこと\n' >ok.rb
+  printf 'console.log("debugger");\n' >ok.js
+  printf 'def f():\n    print("x")\n' >ok.py
+  printf 'fn main() { println!("x"); }\n' >ok.rs
+  git add ok.rb ok.js ok.py ok.rs
+  run git commit -qm ok
+  [ "$status" -eq 0 ]
+
+  # デバッガ呼び出しは言語ごとに止める
+  check_blocked() { # ファイル名 内容 hook の表示名
+    printf '%b' "$2" >"$1"
+    git add "$1"
+    run git commit -qm "debug $1"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"$3"*"Failed"* ]]
+    git rm -q --cached "$1"
+    rm "$1"
+  }
+  check_blocked ng1.rb 'def f\n  binding.pry\nend\n' "no debugger calls (ruby)"
+  check_blocked ng2.rb 'byebug if x\n' "no debugger calls (ruby)"
+  check_blocked ng.ts 'function f() {\n  debugger;\n}\n' "no debugger statements"
+  check_blocked ng.rs 'fn main() { dbg!(1); }\n' "no dbg! macro"
+  check_blocked ng.py 'def f():\n    breakpoint()\n' "debug statements"
 }
