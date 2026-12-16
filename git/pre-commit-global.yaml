@@ -12,7 +12,9 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
+      # Markdown の行末スペース 2 つ (改行の記法) は残す
       - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
       - id: end-of-file-fixer
       # 構文だけを見る (複数文書や !Ref などの独自タグを含む正しい YAML を止めないため)
       - id: check-yaml
