@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # 全リポジトリ共通ゲート (core.hooksPath) のディスパッチャ。
-# ~/.config/git/hooks/{pre-commit,post-merge,post-checkout} から symlink で呼ばれ、
-# $0 の名前で hook 種別を判定する。
+# ~/.config/git/hooks (git/hooks/ へのディレクトリのリンク) にある各 hook 名の symlink から呼ばれ、
+# $0 の名前で hook 種別を判定する。core.hooksPath は git/gate.gitconfig で設定する。
 #
 # 役割:
-# - リポジトリ固有の hook (.git/hooks/<name>) へ連鎖する。core.hooksPath を設定すると
+# - リポジトリ固有の hook (<git-common-dir>/hooks/<name>) へ連鎖する。core.hooksPath を設定すると
 #   git は .git/hooks を見なくなるため、この連鎖が無いと既存の pre-commit shim や
 #   relink (post-merge / post-checkout) が無言で止まってしまう
-# - pre-commit では共通チェック (git/pre-commit-global.yaml + typos + shellcheck) を実行する
+# - pre-commit では共通チェック (git/pre-commit-global.yaml) を実行する
 #
-# 共通チェックの opt-out (いずれか):
+# 共通チェックの opt-out (いずれか。連鎖は続ける):
 # - 環境変数 GLOBAL_GATE_SKIP=1
 # - git config gate.skip true (リポジトリの local 設定)
-# - .git/GATE_DISABLED ファイル (git-common-dir 直下) の存在
+# - <git-common-dir>/GATE_DISABLED ファイルの存在 (worktree では本体の .git、submodule では .git/modules/<name>)
 #
 # 終了コードは各ステップの結果を集計し、1つでも失敗していれば非ゼロで終わる。
 
@@ -20,7 +20,7 @@ hook_name=$(basename "$0")
 
 # 自身の実パスを解決し、設定ファイル (pre-commit-global.yaml / typos-global.toml) のある
 # gate_home (= 実ファイルのあるディレクトリの親) を求める。
-# macOS の readlink は -f 非対応のため、symlink を1つずつ辿る
+# macOS の readlink は -f 非対応のため symlink を1つずつ辿り、ディレクトリのリンクは cd -P で解決する
 self_path=$0
 while [ -L "$self_path" ]; do
   link_dir=$(dirname "$self_path")
@@ -30,7 +30,8 @@ while [ -L "$self_path" ]; do
     *) self_path="$link_dir/$target" ;;
   esac
 done
-gate_home=$(cd "$(dirname "$self_path")/.." && pwd)
+self_dir=$(cd -P "$(dirname "$self_path")" && pwd -P)
+gate_home=$(dirname "$self_dir")
 
 # git リポジトリ外では何もしない
 common_dir=$(git rev-parse --git-common-dir 2>/dev/null) || exit 0
@@ -49,7 +50,7 @@ if [ -x "$local_hook" ]; then
   "$local_hook" "$@" || status=$?
 fi
 
-# post-merge / post-checkout は連鎖のみで終了する (dotfiles の relink 維持が目的)
+# pre-commit 以外は連鎖のみで終了する
 if [ "$hook_name" != "pre-commit" ]; then
   exit "$status"
 fi
@@ -58,70 +59,52 @@ fi
 
 repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || exit "$status"
 repo_config="$repo_root/.pre-commit-config.yaml"
+global_config="$gate_home/pre-commit-global.yaml"
 
 # opt-out 判定 (共通チェックのみスキップし、連鎖の結果で終了する)
-skip=0
-if [ "${GLOBAL_GATE_SKIP:-}" = "1" ]; then
-  skip=1
-elif [ "$(git config --bool gate.skip 2>/dev/null || true)" = "true" ]; then
-  skip=1
-elif [ -e "$common_dir/GATE_DISABLED" ]; then
-  skip=1
-fi
-if [ "$skip" -eq 1 ]; then
+if [ "${GLOBAL_GATE_SKIP:-}" = "1" ] \
+  || [ "$(git config --bool gate.skip 2>/dev/null || true)" = "true" ] \
+  || [ -e "$common_dir/GATE_DISABLED" ]; then
   exit "$status"
 fi
 
 # pre-commit が無い環境では共通チェックを丸ごと止めず、警告して素通りする (fail-open)。
 # セットアップ直後のマシン等で全リポジトリのコミットが詰まる事故を避けるため
-has_pre_commit=0
-if command -v pre-commit >/dev/null 2>&1; then
-  has_pre_commit=1
-else
+if ! command -v pre-commit >/dev/null 2>&1; then
   echo "⚠️ pre-commit が見つからないため、共通ゲートのチェックをスキップしました" >&2
-fi
-
-# リポジトリ自身の pre-commit 設定があり、ローカル hook が install されていない場合は
-# 代わりに実行する (pre-commit install し忘れ対策)
-if [ "$has_pre_commit" -eq 1 ] && [ "$chained" -eq 0 ] && [ -f "$repo_config" ]; then
-  (cd "$repo_root" && pre-commit run) || status=$?
-fi
-
-# 共通分 (gitleaks + pre-commit-hooks) を内包する設定があるリポジトリでは、
-# グローバル suite は重複するためスキップする (dotfiles 自身が該当する)
-if [ -f "$repo_config" ] \
-  && grep -q "gitleaks/gitleaks" "$repo_config" \
-  && grep -q "pre-commit/pre-commit-hooks" "$repo_config"; then
   exit "$status"
 fi
 
-# グローバル suite (pre-commit 本体)
-if [ "$has_pre_commit" -eq 1 ]; then
-  (cd "$repo_root" && pre-commit run --config "$gate_home/pre-commit-global.yaml") || status=$?
+# リポジトリ自身の pre-commit 設定があり、ローカル hook が install されていない場合は
+# 代わりに実行する (core.hooksPath があると pre-commit install は拒否されるため、通常はこちらで動く)
+if [ "$chained" -eq 0 ] && [ -f "$repo_config" ]; then
+  (cd "$repo_root" && pre-commit run) || status=$?
 fi
 
-# staged ファイル一覧 (typos / shellcheck の対象)
-staged_files=()
-while IFS= read -r -d '' file; do
-  staged_files+=("$file")
-done < <(git -C "$repo_root" diff --cached --name-only --diff-filter=ACM -z)
-
-if [ "${#staged_files[@]}" -gt 0 ]; then
-  # typos (共通の許可語リストを指定する)
-  if command -v typos >/dev/null 2>&1; then
-    (cd "$repo_root" && typos --config "$gate_home/typos-global.toml" "${staged_files[@]}") || status=$?
-  fi
-
-  # シェルスクリプトのみを対象に shellcheck を実行する
-  shell_files=()
-  for file in "${staged_files[@]}"; do
-    case $file in
-      *.sh | *.bash) shell_files+=("$file") ;;
-    esac
-  done
-  if [ "${#shell_files[@]}" -gt 0 ] && command -v shellcheck >/dev/null 2>&1; then
-    (cd "$repo_root" && shellcheck "${shell_files[@]}") || status=$?
+# リポジトリの設定が共通 suite の hook (id) をすべて含む場合は、重複するため共通 suite を省略する。
+# コメントアウトされた hook は数えない。共通設定から id を読めないときは省略せず実行する (失敗として表に出すため)
+if [ -f "$repo_config" ]; then
+  ids=0
+  missing=0
+  while IFS= read -r id; do
+    ids=$((ids + 1))
+    if ! sed 's/#.*//' "$repo_config" | grep -Eq "(^|[[:space:]-])id:[[:space:]]*['\"]?${id}['\"]?[[:space:]]*$"; then
+      missing=1
+      break
+    fi
+  done < <(sed -n 's/^[[:space:]]*- id:[[:space:]]*//p' "$global_config" 2>/dev/null)
+  if [ "$ids" -gt 0 ] && [ "$missing" -eq 0 ]; then
+    exit "$status"
   fi
 fi
+
+# typos / shellcheck (PATH 上のバイナリを使う hook) が無い環境では、その hook だけ飛ばす
+skip_ids=${SKIP:-}
+for tool in typos shellcheck; do
+  command -v "$tool" >/dev/null 2>&1 || skip_ids="${skip_ids:+$skip_ids,}$tool"
+done
+
+# GLOBAL_GATE_HOME は pre-commit-global.yaml の typos が共通の許可語リストを参照するのに使う
+(cd "$repo_root" && SKIP=$skip_ids GLOBAL_GATE_HOME=$gate_home pre-commit run --config "$global_config") || status=$?
 
 exit "$status"
