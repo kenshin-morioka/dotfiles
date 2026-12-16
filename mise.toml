@@ -102,7 +102,7 @@ chmod 700 "$HOME/.ssh/sockets"
 # 実行中の Claude Code は差し替え前の実体へ書き続けてファイルが分かれるおそれがあるため、
 # pull 後などに自動で走る link には組み込まず、Claude Code を終了してから明示的に実行する
 [tasks.claude-json-migrate]
-description = "~/.claude.json をリポジトリへのリンクから実ファイルに戻す (Claude Code を終了してから実行)"
+description = "~/.claude.json をリポジトリへのリンクから実ファイルに戻す (Claude Code を終了してから実行。Chrome 拡張を使う場合は Chrome も終了)"
 shell = "bash -c"
 quiet = true
 run = '''
@@ -230,7 +230,7 @@ link_one() {
 done
 # 旧構成の ~/.claude.json のリンクは、Claude Code の実行中に差し替えないよう案内だけ出す (claude-json-migrate 参照)
 if [ -L "$HOME/.claude.json" ] && { [ "$(readlink "$HOME/.claude.json")" = "$MISE_PROJECT_ROOT/claude.json" ] || [ "$HOME/.claude.json" -ef "$MISE_PROJECT_ROOT/claude.json" ]; }; then
-  echo "⚠️  ~/.claude.json がリポジトリの claude.json へのリンクのままです。Claude Code をすべて終了してから mise run claude-json-migrate を実行してください" >&2
+  echo "⚠️  ~/.claude.json がリポジトリの claude.json へのリンクのままです。Claude Code をすべて終了 (Chrome 拡張を使う場合は Chrome も終了) してから mise run claude-json-migrate を実行してください" >&2
 fi
 '''
 
