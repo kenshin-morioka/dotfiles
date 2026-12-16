@@ -43,6 +43,10 @@ defaults -currentHost write -g com.apple.keyboard.modifiermapping.0-0-0 -array \
   "$(modifier_mapping "${left_control}" "${caps_lock}")" \
   "$(modifier_mapping "${caps_lock}" "${right_control}")"
 
+# Caps Lock キーで「あ/A」(ABC 入力モード) を切り替える
+# (システム設定 > キーボード > 入力ソース。上の入れ替えにより物理 Control キーで切り替わる)
+defaults write NSGlobalDomain TISRomanSwitchState -int 1
+
 # --------------------------------------
 # Finder
 #
