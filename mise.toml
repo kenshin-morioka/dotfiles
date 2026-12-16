@@ -24,6 +24,7 @@ if ! command -v brew >/dev/null 2>&1; then
     echo "   sudo apt install -y build-essential procps curl file git zsh locales"
   fi
   echo "   以下を実行してから再度 mise run setup を実行してください (Linux ではインストーラが表示する shellenv の設定も必要です):"
+  # shellcheck disable=SC2016  # 利用者が実行するコマンドをそのまま表示するため、展開しない
   echo '   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
   exit 1
 fi
@@ -49,7 +50,7 @@ mise run tmux-init
 echo "🪝 pre-commit フックを設定中..."
 # 共通ゲートの core.hooksPath (git/gate.gitconfig) があると pre-commit install は拒否するため、この実行に限り空にする。
 # フックは .git/hooks に入り、共通ゲートのディスパッチャから連鎖して呼ばれる
-cd "$MISE_PROJECT_ROOT" && GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0= pre-commit install
+cd "$MISE_PROJECT_ROOT" && GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0='' pre-commit install
 echo "🤝 mise 設定を信頼中..."
 mise trust "$MISE_PROJECT_ROOT/mise/config.toml" || true
 # tflint は Homebrew ではなく mise (mise/config.toml) で管理している。task.run_auto_install = false のため明示的にインストールする
@@ -333,6 +334,7 @@ description = "Brewfile の配布終了パッケージ・非公式 tap と、Bre
 shell = "bash -c"
 quiet = true
 run = '''
+# shellcheck disable=SC2001  # 複数行の各行を加工するため sed を使う (${変数//検索/置換} では読みにくくなる)
 set -euo pipefail
 brewfile="$MISE_PROJECT_ROOT/homebrew/Brewfile"
 echo "🔍 Brewfile をチェック中..."
@@ -453,6 +455,7 @@ description = "Brewfile にないインストール済みパッケージを確�
 shell = "bash -c"
 quiet = true
 run = '''
+# shellcheck disable=SC2001  # 複数行の各行を加工するため sed を使う (${変数//検索/置換} では読みにくくなる)
 set -euo pipefail
 brewfile="$MISE_PROJECT_ROOT/homebrew/Brewfile"
 # brew bundle dump はコメント・グループ分けを消し、非公式 tap も書き込むため使わず追記だけ行う
@@ -524,6 +527,7 @@ on_error() {
   if [ -n "$(git log --oneline "main..$branch")" ]; then
     echo "❌ PR の作成まで完了しませんでした。コミットは $branch に残っています。main で次を実行して再開してください:"
     printf '  git push -u origin %q\n' "$branch"
+    # shellcheck disable=SC2016  # 再開用のコマンドをそのまま表示するため、展開しない
     printf '  GH_TOKEN=$(gh auth token --user %q) gh pr create' "$owner"
     printf ' %q' "${pr_args[@]}"
     echo
