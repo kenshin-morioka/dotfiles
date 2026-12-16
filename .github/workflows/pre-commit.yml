@@ -1,8 +1,8 @@
-# pre-commit の全フックを CI で実行する
+# pre-commit の全フックと、全リポジトリ共通ゲート (git/hooks/) の bats テストを CI で実行する
 # ローカルフック (language: system) は実バイナリに依存するため、事前にインストールする
 # - pre-commit / typos: pipx (PyPI に公式 wheel あり)
 # - selene: GitHub Releases のバイナリを取得し、チェックサムを検証して入れる (brew install より速い)
-# - jsonlint / markdownlint: npm
+# - jsonlint / markdownlint / bats: npm
 # - shellcheck: selene と同様に GitHub Releases のバイナリを取得し、チェックサムを検証して入れる
 #   (ランナー同梱の版はイメージ更新で変わるため使わない)
 # ツールの版は env で固定している。上げるときは手動で env を書き換える
@@ -28,6 +28,7 @@ env:
   TYPOS_VERSION: 1.53.0
   JSONLINT_VERSION: 1.6.3
   MARKDOWNLINT_CLI_VERSION: 0.50.1
+  BATS_VERSION: 1.13.0
   SELENE_VERSION: 0.33.0
   SELENE_SHA256: 713a9c35758e51ca008a00f6fdc2bdfe36504a04212f06e63013fa5a6fe41168
   SHELLCHECK_VERSION: 0.12.0
@@ -48,6 +49,8 @@ jobs:
           pipx install "pre-commit==${PRE_COMMIT_VERSION}"
           pipx install "typos==${TYPOS_VERSION}"
           npm install --global "jsonlint@${JSONLINT_VERSION}" "markdownlint-cli@${MARKDOWNLINT_CLI_VERSION}"
+          # bats は man ページを /usr/local/share/man (書き込み不可) にリンクしようとして失敗するため、$HOME/.local に入れる
+          npm install --global --prefix "$HOME/.local" "bats@${BATS_VERSION}"
           curl --silent --show-error --fail --location --output "$RUNNER_TEMP/selene.zip" \
             "https://github.com/Kampfkarren/selene/releases/download/${SELENE_VERSION}/selene-${SELENE_VERSION}-linux.zip"
           echo "${SELENE_SHA256}  $RUNNER_TEMP/selene.zip" | sha256sum --check
@@ -73,9 +76,14 @@ jobs:
           selene --version
           shellcheck --version
           markdownlint --version
+          bats --version
 
       - name: Run pre-commit on all files
         run: pre-commit run --all-files --show-diff-on-failure
+
+      # 実物の pre-commit を使うテストは、直前の手順で用意された pre-commit の環境 (~/.cache/pre-commit) を使う
+      - name: Run gate-dispatch tests
+        run: bats tests/
 
       # --all-files では staged が無く cheatsheet-sync が常に通るため、PR では比較元との差分で検査する
       - name: Check cheatsheet sync against PR base

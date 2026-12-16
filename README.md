@@ -340,7 +340,8 @@ mise trust ~/src/github.com/kenshin-morioka/dotfiles/mise/config.toml
 ### pre-commitフックの設定
 
 `mise run setup` 実行時に自動で設定されますが、個別に実行する場合は以下の通りです。
+全リポジトリ共通ゲートの `core.hooksPath` があると `pre-commit install` は拒否されるため、その実行に限り空にします。
 
 ```bash
-pre-commit install
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0= pre-commit install
 ```

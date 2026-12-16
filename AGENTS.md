@@ -9,7 +9,7 @@
 
 - **設定ファイルの追加・移動・削除**時は、必ず `symlinks.txt` を確認・更新すること
 - ファイルをリネームした場合、古いシンボリックリンクが残るため `mise run unlink && mise run link` が必要になることを伝えること
-- ディレクトリ単位でリンクされているもの（nvim, wezterm, mise, atuin, sheldon, act, flipper, github-copilot, cowsay, agents/checklists, agents/hooks, agents/claude/agents, agents/codex/rules）は、配下にファイルを追加するだけで自動的にリンク先に反映される
+- ディレクトリ単位でリンクされているもの（nvim, wezterm, mise, atuin, sheldon, act, flipper, github-copilot, cowsay, git/hooks, agents/checklists, agents/hooks, agents/claude/agents, agents/codex/rules）は、配下にファイルを追加するだけで自動的にリンク先に反映される
 - `symlinks.txt` で元ファイル末尾が `*` の行（スキル）は配下のエントリを個別にリンクする。スキルを追加した場合は `mise run link` の再実行が必要
 
 ### ホーム配下のリンク一覧
@@ -37,25 +37,9 @@ AI エージェントの設定はすべて `agents/` に置く。`agents/` は�
 
 ## pre-commit フック
 
-このリポジトリには以下の pre-commit フックが設定されている。コミット前に自動実行される。
+コミット時に、lint・秘密情報の検出・追跡禁止ファイルの検査が自動で走る（一覧は `.pre-commit-config.yaml`）。失敗したら出力に従って直す。lint の規約や追跡禁止ファイルは、ここには書かない。
 
-- **typos**: スペルチェック（`.typos.toml` で除外設定あり）
-- **selene**: Lua リンター（nvim 配下の `.lua` ファイル対象）
-- **shellcheck**: シェルスクリプトリンター
-- **jsonlint**: JSON バリデーション
-- **markdownlint**: Markdown リンター（`.markdownlint.json` でルール設定あり）
-- **gitleaks**: シークレット検出
-- **trailing-whitespace / end-of-file-fixer**: 空白・改行修正
-- **check-yaml**: YAML バリデーション
-- **check-added-large-files**: 大きなファイルの混入防止
 - **relink**: pull (post-merge)・ブランチ切り替え (post-checkout) 後に `mise run link` を実行し、新規スキル等のリンクを反映する。worktree では実行しない
-
-## .gitignore で管理対象外のファイル
-
-以下のファイルは意図的にgit追跡対象外にしている。**絶対に .gitignore から除外しないこと。**
-
-- `agents/` 配下のローカル専用ファイル（`codex/dotfiles.config.toml`、`hooks/*.disabled` 等）— submodule 側の `.gitignore` で除外
-- `git/.gitconfig.local` — Git認証情報等のローカル設定
 
 ## 変更時に連動して更新が必要なもの
 
@@ -71,28 +55,11 @@ AI エージェントの設定はすべて `agents/` に置く。`agents/` は�
 
 ## ファイル編集時の注意
 
-### Lua ファイル（nvim/, wezterm/）
+### Lua ファイル（nvim/）
 
-- selene リンターを通過すること
 - nvim の設定は lazy.nvim のプラグイン管理構造（`lua/extensions/` 配下）に従うこと
-
-### シェルスクリプト（zsh/）
-
-- shellcheck を通過すること
-
-### Markdown ファイル
-
-- markdownlint を通過すること
-- コードブロックには言語指定を付けること（MD040）
-- コードブロックの前後には空行を入れること（MD031）
-- リストのインデントは2スペース（MD007）
 
 ### Brewfile（homebrew/Brewfile）
 
 - パッケージ追加は `mise run brew-add <名前>` または `mise run brew-add-cask <名前>` を使用すること
 - 直接 Brewfile を手動編集した場合は `brew bundle --file=homebrew/Brewfile` で整合性を確認すること
-
-## 検証
-
-変更後は、変更内容に応じた lint・設定ファイルの検証・動作確認を行う。
-コミット前には上記の pre-commit フックが通ることを確認する。

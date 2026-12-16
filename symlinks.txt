@@ -39,6 +39,9 @@
 .cowsay:cowsay
 .gitconfig:git/.gitconfig
 .gitconfig.local:git/.gitconfig.local
+# 全リポジトリ共通ゲート。hooksPath を設定する gate.gitconfig は hook より後にリンクする (逆順だと hook が無い期間ができる)
+.config/git/hooks:git/hooks
+.config/git/gate.gitconfig:git/gate.gitconfig
 .ssh/config:ssh/config
 
 # --------------------------------------

@@ -47,7 +47,9 @@ echo "🔑 fzf キーバインドをセットアップ中..."
 "$(brew --prefix)/opt/fzf/install" --key-bindings --completion --no-update-rc --no-bash --no-fish
 mise run tmux-init
 echo "🪝 pre-commit フックを設定中..."
-cd "$MISE_PROJECT_ROOT" && pre-commit install
+# 共通ゲートの core.hooksPath (git/gate.gitconfig) があると pre-commit install は拒否するため、この実行に限り空にする。
+# フックは .git/hooks に入り、共通ゲートのディスパッチャから連鎖して呼ばれる
+cd "$MISE_PROJECT_ROOT" && GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0= pre-commit install
 echo "🤝 mise 設定を信頼中..."
 mise trust "$MISE_PROJECT_ROOT/mise/config.toml" || true
 # tflint は Homebrew ではなく mise (mise/config.toml) で管理している。task.run_auto_install = false のため明示的にインストールする
