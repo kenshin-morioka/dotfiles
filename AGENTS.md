@@ -61,7 +61,6 @@ AI エージェントの設定はすべて `agents/` に置く。`agents/` は�
 
 以下の対応を忘れないこと。関連する変更を行った場合は、必ずセットで更新すること。
 
-- **キーバインド追加・変更時** → `docs/CHEATSHEET.md` を必ず同時に更新する
 - **全プロジェクト共通ルールを hook / permissions に移したとき** → `agents/hooks/` にスクリプトを置き、`agents/claude/settings.json` に登録する。`~/.codex/hooks.json`（git 追跡外）への登録手順は PR 本文に書く。Codex 側は登録後に `/hooks` で trust が必要
 - **新しいツール導入時** → 管理元は `docs/TOOLCHAIN.md` に従う。Homebrew 管理なら `homebrew/Brewfile` に追加（`mise run brew-add` 使用）、言語製のグローバル CLI なら `mise/config.toml` に `npm:` 等のバックエンドで追加する
 - **言語ランタイムのバージョン変更時** → `mise/config.toml` を更新する
