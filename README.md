@@ -68,7 +68,7 @@ Windows is supported through WSL2 (Ubuntu + Linuxbrew); see [docs/WINDOWS.md](do
 | `mise run nvim-update` | Run `:Lazy sync` headlessly and open a PR for `lazy-lock.json` (run on `main`) |
 | `mise run lazy-commit` | Commit `lazy-lock.json` only and open a PR (after updating in nvim; run on `main`) |
 | `mise run macos-app` | Build the Finder-double-click → Neovim launcher .app into `~/Applications` |
-| `mise run macos-defaults` | Apply macOS defaults (keyboard repeat, Finder, screenshots, .DS_Store, Dock, WezTerm press-and-hold) |
+| `mise run macos-defaults` | Apply macOS defaults (keyboard repeat, Caps Lock ↔ Control swap, Finder, screenshots, .DS_Store, Dock, WezTerm press-and-hold) |
 | `mise run claude-json-migrate` | Turn `~/.claude.json` from a symlink into this repo back into a real file (one-time, for machines set up before; quit Claude Code first, and Chrome too if you use the Chrome extension) |
 
 ## Package Management
@@ -190,7 +190,7 @@ mise tasks  # 利用可能なタスク一覧を表示
 | `mise run nvim-update` | ヘッドレスで `:Lazy sync` を実行し `lazy-lock.json` の PR を作成（`main` で実行） |
 | `mise run lazy-commit` | nvim で更新後、`lazy-lock.json` のみをコミットして PR を作成（`main` で実行） |
 | `mise run macos-app` | Finder ダブルクリックで Neovim を開くランチャー .app を `~/Applications` に生成 |
-| `mise run macos-defaults` | macOS defaults を適用（キーリピート高速化 / Finder / スクリーンショット / .DS_Store 抑止 / Dock / WezTerm の press-and-hold 無効化） |
+| `mise run macos-defaults` | macOS defaults を適用（キーリピート高速化 / Caps Lock と Control の入れ替え / Finder / スクリーンショット / .DS_Store 抑止 / Dock / WezTerm の press-and-hold 無効化） |
 | `mise run claude-json-migrate` | `~/.claude.json` をこのリポジトリへのリンクから実ファイルに戻す（旧構成のマシンで 1 回だけ。Claude Code を終了してから実行。Chrome 拡張を使う場合は Chrome も終了） |
 
 ## パッケージ管理の使い分け

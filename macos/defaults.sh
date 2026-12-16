@@ -28,6 +28,21 @@ defaults write NSGlobalDomain ApplePressAndHoldEnabled -bool false
 # 効かなくなるため必須 (発生時は入力ソース切替で復旧可能)。
 defaults write com.github.wez.wezterm ApplePressAndHoldEnabled -bool false
 
+# 内蔵キーボードの Caps Lock と Control を入れ替える
+# (システム設定 > キーボード > 修飾キー と同じ値。再ログイン後に反映)。
+# キー名の 0-0-0 は Apple Silicon 内蔵キーボードの VendorID-ProductID-0。
+# 値は HID usage (0x700000000 + usage): 0x39 = Caps Lock / 0xE0 = 左 Control / 0xE4 = 右 Control
+modifier_mapping() {
+  printf '<dict><key>HIDKeyboardModifierMappingSrc</key><integer>%d</integer><key>HIDKeyboardModifierMappingDst</key><integer>%d</integer></dict>' "$1" "$2"
+}
+caps_lock=$((0x700000039))
+left_control=$((0x7000000E0))
+right_control=$((0x7000000E4))
+defaults -currentHost write -g com.apple.keyboard.modifiermapping.0-0-0 -array \
+  "$(modifier_mapping "${right_control}" "${caps_lock}")" \
+  "$(modifier_mapping "${left_control}" "${caps_lock}")" \
+  "$(modifier_mapping "${caps_lock}" "${right_control}")"
+
 # --------------------------------------
 # Finder
 #
