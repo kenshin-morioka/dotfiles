@@ -19,6 +19,7 @@
 .codex/AGENTS.md:agents/AGENTS.md
 .claude/CLAUDE.md:agents/AGENTS.md
 .pi/agent/AGENTS.md:agents/AGENTS.md
+.gemini/AGENTS.md:agents/AGENTS.md
 .pi/agent/settings.json:agents/pi/settings.json
 .pi/agent/extensions:agents/pi/extensions
 .pi/agent/themes:agents/pi/themes
