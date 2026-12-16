@@ -360,5 +360,6 @@ make_min_path() {
   check_blocked ng2.rb 'byebug if x\n' "no debugger calls (ruby)"
   check_blocked ng.ts 'function f() {\n  debugger;\n}\n' "no debugger statements"
   check_blocked ng.rs 'fn main() { dbg!(1); }\n' "no dbg! macro"
+  check_blocked ng2.rs 'fn main() { let s = "a"; dbg!(s); }\n' "no dbg! macro"
   check_blocked ng.py 'def f():\n    breakpoint()\n' "debug statements"
 }
