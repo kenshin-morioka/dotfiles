@@ -7,6 +7,14 @@
 Include ~/.ssh/config.local
 
 # --------------------------------------
+# 1Password の SSH agent
+#
+# 秘密鍵をディスクに置かず 1Password から使う。agent のソケットがあるマシンだけで有効にし、
+# 無いマシン (Linux、1Password 未導入) では従来どおり ssh-agent と鍵ファイルを使う
+Match exec "test -S \"$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock\""
+  IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+
+# --------------------------------------
 # 全ホスト共通のデフォルト
 #
 Host *

@@ -19,6 +19,7 @@
 .codex/AGENTS.md:agents/AGENTS.md
 .claude/CLAUDE.md:agents/AGENTS.md
 .pi/agent/AGENTS.md:agents/AGENTS.md
+.gemini/AGENTS.md:agents/AGENTS.md
 .pi/agent/settings.json:agents/pi/settings.json
 .pi/agent/extensions:agents/pi/extensions
 .pi/agent/themes:agents/pi/themes
@@ -34,6 +35,7 @@
 .codex/dotfiles.config.toml:agents/codex/dotfiles.config.toml
 .codex/hooks.json:agents/codex/hooks.json
 .codex/rules:agents/codex/rules
+.gemini/config/hooks.json:agents/antigravity/hooks.json
 .claude/skills/*:agents/skills/*
 .agents/skills/*:agents/skills/*
 .cowsay:cowsay
