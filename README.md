@@ -26,7 +26,7 @@ Windows is supported through WSL2 (Ubuntu + Linuxbrew); see [docs/WINDOWS.md](do
 
 ## Machine-local Settings
 
-Machine-specific settings live outside git: `~/.zshrc.local`, `~/.gitconfig.local` (git identity), `~/.gitconfig.work` (enable the `includeIf` in `git/.gitconfig`), and `~/.ssh/config.local`.
+Machine-specific settings live outside git: `~/.zshrc.local`, `~/.gitconfig.local` (git identity), `~/.gitconfig.work` (if used, load it from `~/.gitconfig.local` with `includeIf`), and `~/.ssh/config.local`.
 
 ## Pinned Plugins
 
@@ -79,11 +79,11 @@ Windows は WSL2 (Ubuntu + Linuxbrew) で動かします。手順は [docs/WINDO
 
 ## マシンローカル設定
 
-マシン固有の設定は git 追跡外の `~/.zshrc.local`・`~/.gitconfig.local`（Git のユーザー情報）・`~/.gitconfig.work`（`git/.gitconfig` の `includeIf` を有効にして使う）・`~/.ssh/config.local` に置きます。
+マシン固有の設定は git 追跡外の `~/.zshrc.local`・`~/.gitconfig.local`（Git のユーザー情報）・`~/.gitconfig.work`（使う場合は `~/.gitconfig.local` から `includeIf` で読み込む）・`~/.ssh/config.local` に置きます。
 
 ## プラグインの版固定と更新
 
-zsh (sheldon)・tmux (TPM) プラグインと lazy.nvim 本体は、タグ・コミットで固定しています。更新するときは、最新リリースタグのうち公開から 2 日以上たったものを選びます（`git ls-remote --tags <URL>` で確認）。
+zsh (sheldon)・tmux (TPM) プラグインと lazy.nvim 本体は、タグ・コミットで固定しています。更新するときは、最新リリースタグのうち公開から 2 日以上たったものを選びます（公開日は各リポジトリのリリースページで確認）。
 
 - zsh プラグイン: `sheldon/plugins.toml` の `rev` とコメントを書き換える。SHA は `git ls-remote <URL> '<タグ>' '<タグ>^{}'` の `^{}` の行（なければタグ本体）を使う
 - tmux プラグイン: `tmux/tmux.conf` の `@plugin` のタグを書き換え、`~/.config/tmux/plugins/<repo>` を削除して tmux で prefix + I
