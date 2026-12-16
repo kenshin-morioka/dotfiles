@@ -48,7 +48,9 @@ jobs:
           set -euo pipefail
           pipx install "pre-commit==${PRE_COMMIT_VERSION}"
           pipx install "typos==${TYPOS_VERSION}"
-          npm install --global "jsonlint@${JSONLINT_VERSION}" "markdownlint-cli@${MARKDOWNLINT_CLI_VERSION}" "bats@${BATS_VERSION}"
+          npm install --global "jsonlint@${JSONLINT_VERSION}" "markdownlint-cli@${MARKDOWNLINT_CLI_VERSION}"
+          # bats は man ページを /usr/local/share/man (書き込み不可) にリンクしようとして失敗するため、$HOME/.local に入れる
+          npm install --global --prefix "$HOME/.local" "bats@${BATS_VERSION}"
           curl --silent --show-error --fail --location --output "$RUNNER_TEMP/selene.zip" \
             "https://github.com/Kampfkarren/selene/releases/download/${SELENE_VERSION}/selene-${SELENE_VERSION}-linux.zip"
           echo "${SELENE_SHA256}  $RUNNER_TEMP/selene.zip" | sha256sum --check
