@@ -35,6 +35,7 @@
 .codex/dotfiles.config.toml:agents/codex/dotfiles.config.toml
 .codex/hooks.json:agents/codex/hooks.json
 .codex/rules:agents/codex/rules
+.gemini/config/hooks.json:agents/antigravity/hooks.json
 .claude/skills/*:agents/skills/*
 .agents/skills/*:agents/skills/*
 .cowsay:cowsay

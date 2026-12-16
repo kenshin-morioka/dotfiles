@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# MCP サーバー定義の正本 (agents/mcp/servers.json) を Claude Code (user スコープ) と Codex に反映する。
+# MCP サーバー定義の正本 (agents/mcp/servers.json) を Claude Code (user スコープ)・Codex・Antigravity CLI (agy) に反映する。
 # - 正本は Claude Code の mcpServers 形式。文字列中の $HOME は反映時に展開する
-# - 両ツールとも設定ファイルに自動生成の内容を書き込むため、ファイルは上書きせず各 CLI の登録コマンドで反映する
+# - どのツールも設定ファイルに自動生成の内容を書き込むため、ファイルは上書きせず各 CLI の登録コマンドで反映する
 # - 既に同じ定義なら何もしない。正本にないサーバーは削除せず報告だけする
 # - 登録し直すと既存の設定が失われる次の場合は、更新せず差分と手順を表示する
 #   - Claude Code の HTTP・SSE 等の stdio 以外のサーバー: claude mcp remove が保存済みの OAuth トークンも消す
 #   - Codex の登録済みサーバー: codex mcp add が [mcp_servers.<name>] を丸ごと書き直し、手動の設定 (enabled_tools 等) が消える
+#   - agy の登録済みサーバー: agy mcp add が mcpServers.<name> を丸ごと書き直し、手動の設定 (enabledTools・disabled 等) が消える
 # 使い方: mcp-sync.sh [--dry-run]  (--dry-run は変更内容を表示するだけで反映しない)
 set -euo pipefail
 
@@ -105,16 +106,7 @@ sync_codex() {
   fi
   while IFS= read -r name <&3; do
     def=$(jq -c --arg n "$name" '.[$n]' <<<"$servers")
-    # codex mcp add で指定できる項目 (stdio: command・args・env、HTTP: url) の、改行を含まない文字列だけを扱う
-    unsupported=$(jq -r '
-      def str: type == "string" and (test("\n") | not);
-      (if .type == "http" then keys - ["type", "url"]
-      elif (.type // "stdio") == "stdio" then keys - ["type", "command", "args", "env"]
-      else ["type=\(.type)"] end)
-      + (if ((if .type == "http" then .url else .command end) | str and length > 0)
-          and (.args // [] | type == "array" and all(str)) and (.env // {} | type == "object" and all(str))
-        then [] else ["必須項目がない、文字列以外の値、または改行を含む値"] end)
-      | join(", ")' <<<"$def")
+    unsupported=$(cli_unsupported "$def")
     if [ -n "$unsupported" ]; then
       changed=1
       echo "  ⚠️  codex: $name は Codex に反映できない項目 ($unsupported) を含むためスキップします"
@@ -157,6 +149,71 @@ sync_codex() {
   report_extra codex "$(jq -c 'keys' <<<"$registered")"
 }
 
+sync_agy() {
+  if ! command -v agy >/dev/null 2>&1; then
+    echo "  ⏭️  agy コマンドがないため Antigravity CLI をスキップします"
+    return
+  fi
+  # グローバルの定義は ~/.gemini/config/mcp_config.json の mcpServers に保存される (https://antigravity.google/docs/mcp)
+  local cfg="$HOME/.gemini/config/mcp_config.json" registered='{}' name def unsupported current desired action changed=0 args arg
+  if [ -f "$cfg" ] && ! registered=$(jq '.mcpServers // {}' "$cfg"); then
+    echo "  ❌ agy: $cfg を読めないため Antigravity CLI をスキップします"
+    failed=1
+    return
+  fi
+  # agy が最初に作る空ファイルだと jq は何も出力しないため、空の定義として扱う
+  [ -n "$registered" ] || registered='{}'
+  while IFS= read -r name <&3; do
+    def=$(jq -c --arg n "$name" '.[$n]' <<<"$servers")
+    unsupported=$(cli_unsupported "$def")
+    if [ -n "$unsupported" ]; then
+      changed=1
+      echo "  ⚠️  agy: $name は Antigravity CLI に反映できない項目 ($unsupported) を含むためスキップします"
+      continue
+    fi
+    # agy は HTTP サーバーの URL を serverUrl に保存する (url も別名として読む)
+    desired=$(jq -cS "if .type == \"http\" then {serverUrl: .url} else {command, args, env} end | $strip" <<<"$def")
+    # agy mcp add で書く項目だけを比べる (手動で足した enabledTools・disabled 等は差分にしない)
+    current=$(jq -cS --arg n "$name" ".[\$n] // empty | if .serverUrl // .url then {serverUrl: (.serverUrl // .url)} else {command, args, env} end | $strip" <<<"$registered")
+    action=$(plan "$current" "$desired")
+    [ "$action" != 変更なし ] || continue
+    changed=1
+    echo "  agy: $action $name$(diff_note "$current" "$desired")"
+    if [ "$action" = 更新 ]; then
+      echo "    ⚠️  登録し直すと手動の設定 (enabledTools 等) が消えるため更新しません。$cfg の mcpServers.$name を直すか、手動の設定がなければ agy mcp remove $name && $rerun を実行してください"
+      continue
+    fi
+    [ "$dry_run" = false ] || continue
+    # オプションはサーバー名より前に置く (後ろに置くと agy が拒否する)。OAuth のログインは登録時には始まらず、agy の /mcp で行う
+    args=()
+    while IFS= read -r arg; do
+      args+=("$arg")
+    done < <(jq -r --arg n "$name" '
+      if .type == "http" then "--type", "http", $n, .url
+      else ((.env // {}) | to_entries[] | "--env", "\(.key)=\(.value)"), $n, "--", .command, (.args // [])[] end' <<<"$def")
+    if ! agy mcp add "${args[@]}"; then
+      echo "  ❌ agy: $name の登録に失敗しました"
+      failed=1
+    fi
+  done 3< <(jq -r 'keys[]' <<<"$servers")
+  [ "$changed" -eq 1 ] || echo "  ✅ agy: 変更なし"
+  report_extra agy "$(jq -c 'keys' <<<"$registered")"
+}
+
+# codex mcp add / agy mcp add で指定できない項目を「a, b」の形で返す (すべて指定できれば空)。
+# 指定できるのは stdio の command・args・env と HTTP の url で、改行を含まない文字列だけ
+cli_unsupported() {
+  jq -r '
+    def str: type == "string" and (test("\n") | not);
+    (if .type == "http" then keys - ["type", "url"]
+    elif (.type // "stdio") == "stdio" then keys - ["type", "command", "args", "env"]
+    else ["type=\(.type)"] end)
+    + (if ((if .type == "http" then .url else .command end) | str and length > 0)
+        and (.args // [] | type == "array" and all(str)) and (.env // {} | type == "object" and all(str))
+      then [] else ["必須項目がない、文字列以外の値、または改行を含む値"] end)
+    | join(", ")' <<<"$1"
+}
+
 # 正本の各サーバーについて、現在の定義 (なければ空) と比べて 追加 / 更新 / 変更なし を返す
 plan() {
   local current="$1" desired="$2"
@@ -183,4 +240,5 @@ report_extra() {
 
 sync_claude
 sync_codex
+sync_agy
 exit "$failed"
