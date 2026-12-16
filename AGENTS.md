@@ -9,7 +9,7 @@
 
 - **設定ファイルの追加・移動・削除**時は、必ず `symlinks.txt` を確認・更新すること
 - ファイルをリネームした場合、古いシンボリックリンクが残るため `mise run unlink && mise run link` が必要になることを伝えること
-- ディレクトリ単位でリンクされているもの（nvim, wezterm, mise, atuin, sheldon, act, flipper, github-copilot, cowsay, git/hooks, agents/checklists, agents/hooks, agents/claude/agents）は、配下にファイルを追加するだけで自動的にリンク先に反映される
+- ディレクトリ単位でリンクされているもの（nvim, wezterm, mise, atuin, sheldon, act, flipper, github-copilot, cowsay, git/hooks, agents/checklists, agents/hooks, agents/claude/agents, agents/codex/rules）は、配下にファイルを追加するだけで自動的にリンク先に反映される
 - `symlinks.txt` で元ファイル末尾が `*` の行（スキル）は配下のエントリを個別にリンクする。スキルを追加した場合は `mise run link` の再実行が必要
 
 ### ホーム配下のリンク一覧
@@ -30,10 +30,10 @@ AI エージェントの設定はすべて `agents/` に置く。`agents/` は�
 - `agents/` 配下を変更したら、submodule 側でコミット・push して PR をマージする。その後このリポジトリでブランチを作り、`git submodule update --remote agents` で参照コミットを最新の main に更新してコミットし、PR を出す
 - クローン直後は `git submodule update --init` が必要（`mise run setup` に含まれる）
 - `agents/checklists/` — セルフレビューチェックリスト（`~/.claude/checklists`）
-- `agents/hooks/` — Claude Code / Codex 共有の hook スクリプト（`~/.claude/hooks` と `~/.codex/hooks` の両方にディレクトリ単位でリンク）。両ツールとも hook の入力 JSON（`tool_name` / `tool_input.command` / `cwd`）と exit 2 によるブロックが同じ形式なので、スクリプトを共有する。登録は各ツールの設定（`agents/claude/settings.json`、`~/.codex/hooks.json`）で行う
+- `agents/hooks/` — Claude Code / Codex 共有の hook スクリプト（`~/.claude/hooks` と `~/.codex/hooks` の両方にディレクトリ単位でリンク）。両ツールとも hook の入力 JSON（`tool_name` / `tool_input.command` / `cwd`）と exit 2 によるブロックが同じ形式なので、スクリプトを共有する。登録は各ツールの設定（`agents/claude/settings.json`、`agents/codex/hooks.json`）で行う
 - `agents/claude/` — Claude Code 固有（`settings.json`, subagent, statusline）。`~/.claude/` 配下にリンクされる
 - `agents/pi/` — pi 固有（`settings.json` と `extensions/` を `~/.pi/agent/` にリンク。方針は `docs/PI_AGENT.md`）。共有 hook は `~/.claude/hooks` 経由で参照する（`~/.pi/agent/hooks/` を作ると旧形式の移行警告が出る）
-- `agents/codex/` — Codex 固有。`dotfiles.config.toml`（`~/.codex/dotfiles.config.toml`、`codex --profile dotfiles` が読む）は Codex が hook の trust 状態を書き込むため追跡外で、雛形 `dotfiles.config.toml.example` から `mise run codex-init` で生成する。雛形に入れたい設定変更は `.example` 側に書く
+- `agents/codex/` — Codex 固有（`hooks.json`・`rules/` を `~/.codex/` 配下にリンク。`rules/default.rules` には Codex の TUI で許可したコマンドが追記される）。`dotfiles.config.toml`（`~/.codex/dotfiles.config.toml`、`codex --profile dotfiles` が読む）は Codex が hook の trust 状態を書き込むため追跡外で、雛形 `dotfiles.config.toml.example` から `mise run codex-init` で生成する。雛形に入れたい設定変更は `.example` 側に書く
 
 ## pre-commit フック
 
@@ -45,7 +45,7 @@ AI エージェントの設定はすべて `agents/` に置く。`agents/` は�
 
 以下の対応を忘れないこと。関連する変更を行った場合は、必ずセットで更新すること。
 
-- **全プロジェクト共通ルールを hook / permissions に移したとき** → `agents/hooks/` にスクリプトを置き、`agents/claude/settings.json` に登録する。`~/.codex/hooks.json`（git 追跡外）への登録手順は PR 本文に書く。Codex 側は登録後に `/hooks` で trust が必要
+- **全プロジェクト共通ルールを hook / permissions に移したとき** → `agents/hooks/` にスクリプトを置き、`agents/claude/settings.json` と `agents/codex/hooks.json` に登録する。Codex 側は登録後に `/hooks` で trust が必要
 - **新しいツール導入時** → 管理元は `docs/TOOLCHAIN.md` に従う。Homebrew 管理なら `homebrew/Brewfile` に追加（`mise run brew-add` 使用）、言語製のグローバル CLI なら `mise/config.toml` に `npm:` 等のバックエンドで追加する
 - **言語ランタイムのバージョン変更時** → `mise/config.toml` を更新する
 - **シンボリックリンク対象の追加・変更時** → `symlinks.txt` を更新する。特定 OS 専用のものは `[macos]` `[linux]` `[wsl]` 見出し以降に置く
