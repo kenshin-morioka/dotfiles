@@ -1,9 +1,12 @@
 # pre-commit の全フックを CI で実行する
 # ローカルフック (language: system) は実バイナリに依存するため、事前にインストールする
-# - typos: pipx (PyPI に公式 wheel あり)
-# - selene: Linuxbrew (ubuntu-latest ランナーにプリインストール済みの brew を利用)
+# - pre-commit / typos: pipx (PyPI に公式 wheel あり)
+# - selene: GitHub Releases のバイナリを取得し、チェックサムを検証して入れる (brew install より速い)
 # - jsonlint / markdownlint: npm
-# - shellcheck: ubuntu-latest ランナーにプリインストール済み
+# - shellcheck: selene と同様に GitHub Releases のバイナリを取得し、チェックサムを検証して入れる
+#   (ランナー同梱の版はイメージ更新で変わるため使わない)
+# ツールの版は env で固定している。上げるときは手動で env を書き換える
+# (selene / shellcheck は *_SHA256 も更新する: 公式リリースの digest か `shasum -a 256` で取得)
 name: pre-commit
 
 on:
@@ -18,27 +21,48 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  PRE_COMMIT_VERSION: 4.7.0
+  TYPOS_VERSION: 1.53.0
+  JSONLINT_VERSION: 1.6.3
+  MARKDOWNLINT_CLI_VERSION: 0.50.1
+  SELENE_VERSION: 0.33.0
+  SELENE_SHA256: 713a9c35758e51ca008a00f6fdc2bdfe36504a04212f06e63013fa5a6fe41168
+  SHELLCHECK_VERSION: 0.12.0
+  SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
+
 jobs:
   pre-commit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # cheatsheet-sync が PR の比較元との差分を取るため、履歴を全件取得する
           fetch-depth: 0
 
       - name: Install lint tools
-        # Linuxbrew は ubuntu ランナーにプリインストールされているが、デフォルトでは PATH に
-        # 入っていないため brew shellenv で読み込む。後続ステップでも selene を使えるように
-        # GITHUB_PATH にも追加する
         run: |
-          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-          echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
-          echo "/home/linuxbrew/.linuxbrew/sbin" >> "$GITHUB_PATH"
-          pipx install pre-commit
-          pipx install typos
-          npm install --global jsonlint markdownlint-cli
-          brew install selene
+          set -euo pipefail
+          pipx install "pre-commit==${PRE_COMMIT_VERSION}"
+          pipx install "typos==${TYPOS_VERSION}"
+          npm install --global "jsonlint@${JSONLINT_VERSION}" "markdownlint-cli@${MARKDOWNLINT_CLI_VERSION}"
+          curl --silent --show-error --fail --location --output "$RUNNER_TEMP/selene.zip" \
+            "https://github.com/Kampfkarren/selene/releases/download/${SELENE_VERSION}/selene-${SELENE_VERSION}-linux.zip"
+          echo "${SELENE_SHA256}  $RUNNER_TEMP/selene.zip" | sha256sum --check
+          mkdir -p "$HOME/.local/bin"
+          unzip -o "$RUNNER_TEMP/selene.zip" -d "$HOME/.local/bin"
+          chmod +x "$HOME/.local/bin/selene"
+          curl --silent --show-error --fail --location --output "$RUNNER_TEMP/shellcheck.tar.xz" \
+            "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          echo "${SHELLCHECK_SHA256}  $RUNNER_TEMP/shellcheck.tar.xz" | sha256sum --check
+          tar -xJf "$RUNNER_TEMP/shellcheck.tar.xz" --strip-components=1 -C "$HOME/.local/bin" "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Cache pre-commit environments
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ env.PRE_COMMIT_VERSION }}-${{ hashFiles('.pre-commit-config.yaml') }}
 
       - name: Show tool versions
         run: |

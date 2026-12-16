@@ -282,14 +282,28 @@ local opts = {
 
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
 if not (vim.uv or vim.loop).fs_stat(lazypath) then
-  vim.fn.system({
+  -- lazy.nvim 本体は lazy-lock.json に記録されたコミットで取得する (ブランチ先頭には追従しない)
+  -- 記録が読めない・チェックアウトに失敗したときは、未固定のまま使わないよう取得物を消して止める
+  local ok, lock = pcall(function()
+    return vim.json.decode(table.concat(vim.fn.readfile(vim.fn.stdpath("config") .. "/lazy-lock.json"), "\n"))
+  end)
+  local commit = ok and type(lock) == "table" and type(lock["lazy.nvim"]) == "table" and lock["lazy.nvim"].commit
+  local cloned = vim.fn.system({
     "git",
     "clone",
     "--filter=blob:none",
     "https://github.com/folke/lazy.nvim.git",
-    "--branch=stable",
     lazypath,
   })
+  local failed = vim.v.shell_error ~= 0 or type(commit) ~= "string"
+  if not failed then
+    cloned = vim.fn.system({ "git", "-C", lazypath, "checkout", "--quiet", commit })
+    failed = vim.v.shell_error ~= 0
+  end
+  if failed then
+    vim.fn.delete(lazypath, "rf")
+    error("lazy.nvim の取得に失敗しました (lazy-lock.json のコミットを使えませんでした):\n" .. tostring(cloned))
+  end
 end
 vim.opt.rtp:prepend(lazypath)
 

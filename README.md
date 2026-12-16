@@ -58,6 +58,7 @@ Windows is supported through WSL2 (Ubuntu + Linuxbrew); see [docs/WINDOWS.md](do
 | `mise run setup` | One-shot machine setup (idempotent, safe to re-run) |
 | `mise run link` | Create symlinks |
 | `mise run unlink` | Remove symlinks |
+| `mise run doctor` | Check links against `symlinks.txt` (exit 1 on mismatch) and list unmanaged entries in skill directories as info (read-only) |
 | `mise run brew` | Install all packages from Brewfile and upgrade their outdated dependencies |
 | `mise run brew-add xxx` | Add and install a package |
 | `mise run brew-add-cask xxx` | Add and install a cask |
@@ -67,10 +68,15 @@ Windows is supported through WSL2 (Ubuntu + Linuxbrew); see [docs/WINDOWS.md](do
 | `mise run lazy-commit` | Commit `lazy-lock.json` only and open a PR (after updating in nvim; run on `main`) |
 | `mise run macos-app` | Build the Finder-double-click → Neovim launcher .app into `~/Applications` |
 | `mise run macos-defaults` | Apply macOS defaults (keyboard repeat, Finder, screenshots, .DS_Store, Dock, WezTerm press-and-hold) |
+| `mise run claude-json-migrate` | Turn `~/.claude.json` from a symlink into this repo back into a real file (one-time, for machines set up before; quit Claude Code first, and Chrome too if you use the Chrome extension) |
 
 ## Package Management
 
 See [docs/TOOLCHAIN.md](docs/TOOLCHAIN.md) (Japanese) for which tool (Homebrew / mise / project) owns what.
+
+## Pinned Plugins
+
+zsh (sheldon) and tmux (TPM) plugins are pinned to a tag or commit instead of following a branch head. See the Japanese section "プラグインの版固定と更新" for how to update them.
 
 ## Machine-local Settings
 
@@ -173,6 +179,7 @@ mise tasks  # 利用可能なタスク一覧を表示
 | `mise run setup` | 新マシンのセットアップを一括実行（冪等・再実行可） |
 | `mise run link` | シンボリックリンクを作成 |
 | `mise run unlink` | シンボリックリンクを削除 |
+| `mise run doctor` | リンク状態を点検（`symlinks.txt` との差があれば終了コード 1。スキルのディレクトリの管理外エントリは情報として表示。読み取り専用） |
 | `mise run brew` | Brewfileの全パッケージをインストールし、古い依存パッケージを更新 |
 | `mise run brew-add xxx` | パッケージを追加・インストール |
 | `mise run brew-add-cask xxx` | Caskを追加・インストール |
@@ -182,10 +189,24 @@ mise tasks  # 利用可能なタスク一覧を表示
 | `mise run lazy-commit` | nvim で更新後、`lazy-lock.json` のみをコミットして PR を作成（`main` で実行） |
 | `mise run macos-app` | Finder ダブルクリックで Neovim を開くランチャー .app を `~/Applications` に生成 |
 | `mise run macos-defaults` | macOS defaults を適用（キーリピート高速化 / Finder / スクリーンショット / .DS_Store 抑止 / Dock / WezTerm の press-and-hold 無効化） |
+| `mise run claude-json-migrate` | `~/.claude.json` をこのリポジトリへのリンクから実ファイルに戻す（旧構成のマシンで 1 回だけ。Claude Code を終了してから実行。Chrome 拡張を使う場合は Chrome も終了） |
 
 ## パッケージ管理の使い分け
 
 Homebrew / mise / プロジェクトのどれで管理するかは [docs/TOOLCHAIN.md](docs/TOOLCHAIN.md) を参照。
+
+## プラグインの版固定と更新
+
+起動時に実行される zsh (sheldon)・tmux (TPM) プラグインと lazy.nvim 本体は、ブランチ先頭ではなくタグ・コミットで固定している。更新するときは、各リポジトリの最新リリースタグのうち公開から 2 日以上たったものを選ぶ（`git ls-remote --tags <URL>` で確認）。
+
+| 対象 | 固定場所 | 更新手順 |
+| --- | --- | --- |
+| zsh プラグイン | `sheldon/plugins.toml` の `rev`（コメントはタグ） | タグのコミット SHA を `rev` とコメントに書く。`git ls-remote <URL> '<タグ>' '<タグ>^{}'` を実行し、`^{}` の行があればその SHA、なければ（軽量タグ）タグ本体の SHA を使う。次のシェル起動時に `sheldon source` が再取得する（すぐ反映するなら `sheldon lock --update`） |
+| tmux プラグイン | `tmux/tmux.conf` の `@plugin '<user>/<repo>#<タグ>'` | タグを書き換え、`~/.config/tmux/plugins/<repo>` を削除して tmux で prefix + I。TPM は `git clone -b` で取得するためタグ・ブランチのみで、SHA は指定できない |
+| TPM 本体 | `mise.toml` の `tmux-init` の `tpm_rev`（SHA）と、`tmux.conf` の `tmux-plugins/tpm#<タグ>` | 両方を同じ版に揃える。導入済みの `~/.config/tmux/plugins/tpm` は `git -C ... fetch origin` のあと `git -C ... checkout <SHA>` で切り替える |
+| lazy.nvim 本体 | `nvim/lazy-lock.json` の `lazy.nvim` | `mise run nvim-update` で更新される。新規マシンの初回取得でこのコミットが使われる |
+
+既に導入済みのマシンの tmux プラグイン・TPM は、上記の手順をとらない限り今のコミットのまま変わらない。
 
 ## マシンローカル設定
 
