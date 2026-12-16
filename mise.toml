@@ -71,6 +71,11 @@ mise run mcp-sync || echo "⚠️  MCP サーバーの同期に失敗した項�
 # 警告や確認が他の出力に埋もれないよう最後に実行する
 mise run brew-sync
 mise run brew-check
+# link の後のステップやツールがリンクを実ファイルに置き換えていても気づけるよう、全ステップの後に点検する
+if ! mise run doctor; then
+  echo "❌ リンク状態に問題があります。上の表示を確認して直し、mise run setup を再実行してください"
+  exit 1
+fi
 echo "✅ セットアップが完了しました！"
 '''
 

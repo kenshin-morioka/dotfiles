@@ -40,7 +40,7 @@ Basically a single `mise run setup` does everything (idempotent — safe to re-r
 1. Clone: `ghq get git@github.com:kenshin-morioka/dotfiles.git` (the `agents` submodule is fetched by `mise run setup`; it requires access to the private `agents` repo)
 2. Install Homebrew: `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`
 3. Install mise and trust this repo: `brew install mise && mise trust --all`
-4. Run `mise run setup` — this runs `mise run brew` (packages), `mise run link` (symlinks), `mise run macos-defaults`, `mise run macos-app` (Finder-double-click → Neovim launcher .app), fzf keybindings install, `mise run codex-init` (Codex profile from template), `mise run tmux-init` (TPM), `pre-commit install`, `mise trust`, `mise run brew-sync`, and `mise run brew-check` all at once
+4. Run `mise run setup` — this runs `mise run brew` (packages), `mise run link` (symlinks), `mise run macos-defaults`, `mise run macos-app` (Finder-double-click → Neovim launcher .app), fzf keybindings install, `mise run codex-init` (Codex profile from template), `mise run tmux-init` (TPM), `pre-commit install`, `mise trust`, `mise run mcp-sync` (MCP servers), `mise run brew-sync`, `mise run brew-check`, and `mise run doctor` (link check; setup fails on mismatch) all at once
 5. Post-install manual steps:
    - Launch tmux and press `Ctrl-b I` to fetch plugins
    - Launch Codex and run `/hooks` to trust the hooks registered in `~/.codex/hooks.json` (they do not run until trusted; repeat whenever a hook is added or changed)
@@ -154,8 +154,10 @@ mise run setup
 | `mise run codex-init` | Codex の dotfiles プロファイル設定を雛形 (`agents/codex/dotfiles.config.toml.example`) から生成 |
 | `pre-commit install` | pre-commit フックをリポジトリに設定 |
 | `mise trust` | `mise/config.toml` を信頼 |
+| `mise run mcp-sync` | MCP サーバーを Claude Code と Codex に登録（失敗しても後続は続ける） |
 | `mise run brew-sync` | Brewfile にないインストール済みパッケージを y/N 確認のうえ追記 |
 | `mise run brew-check` | Brewfile の配布終了パッケージ・非公式 tap を検出して失敗させ、Brewfile 外の残留物・リンク切れを警告 |
+| `mise run doctor` | リンク状態が `symlinks.txt` どおりかを点検（差があれば setup を失敗させる） |
 
 セットアップ後の手動作業:
 
