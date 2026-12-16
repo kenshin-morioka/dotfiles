@@ -38,6 +38,7 @@ setup() {
   ln -s "$GATE_DIR/hooks" "$HOME/.config/git/hooks"
   ln -s "$GATE_DIR/gate.gitconfig" "$HOME/.config/git/gate.gitconfig"
   HOOKS="$HOME/.config/git/hooks"
+  # 既定のブランチは保護対象 (main / master) 以外にして、保護と関係ないテストの commit が止まらないようにする
   cat >"$GIT_CONFIG_GLOBAL" <<'EOF'
 [include]
 	path = ~/.config/git/gate.gitconfig
@@ -45,7 +46,7 @@ setup() {
 	name = test
 	email = test@example.com
 [init]
-	defaultBranch = main
+	defaultBranch = work
 [protocol "file"]
 	allow = always
 EOF
@@ -103,6 +104,19 @@ make_min_path() {
     ln -sf "$STUB_BIN/$cmd" "$dir/$cmd"
   done
   echo "$dir"
+}
+
+# bare リポジトリをリモートとして追加する (第 1 引数はリモート名。既定は origin)
+add_remote() {
+  local name="${1:-origin}"
+  git init -q --bare "$TMP/$name.git"
+  git remote add "$name" "$TMP/$name.git"
+}
+
+# リモート (bare リポジトリ) の ref が指す sha を出力する (無ければ何も出力しない)
+remote_sha() {
+  local ref="$1" name="${2:-origin}"
+  git -C "$TMP/$name.git" rev-parse -q --verify "$ref" || true
 }
 
 @test "素のリポジトリで共通 suite が呼ばれ、設定ファイルの場所が渡される" {
@@ -250,6 +264,8 @@ make_min_path() {
   git config gate.skip true
 
   cd sub || return 1
+  # clone 直後のブランチは origin/HEAD が指す保護ブランチのため、作業ブランチを作る
+  git switch -q -c sub-work
   echo "change" >>sub.txt
   git add sub.txt
   run git commit -qm sub
@@ -278,6 +294,230 @@ make_min_path() {
   [ "$status" -eq 0 ]
   grep -qx "husky-pre-commit" "$GATE_STUB_LOG"
   run ! grep -q "pre-commit run" "$GATE_STUB_LOG"
+}
+
+@test "main / master での commit は止まり、連鎖も共通 suite も行わない" {
+  make_local_hook pre-commit 'echo "local-pre-commit" >>"$GATE_STUB_LOG"'
+  for branch in main master; do
+    git switch -q -c "$branch"
+    before=$(git rev-parse HEAD)
+    stage_change
+    run git commit -qm "on $branch"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"保護ブランチ ($branch)"*"git switch -c fix-"* ]]
+    [ "$(git rev-parse HEAD)" = "$before" ]
+  done
+  [ ! -s "$GATE_STUB_LOG" ]
+}
+
+@test "origin/HEAD が指すブランチでの commit は止まり、作業ブランチでは通る" {
+  git update-ref refs/remotes/origin/develop HEAD
+  git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/develop
+  git switch -q -c develop
+  stage_change
+  run git commit -qm develop
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"保護ブランチ (develop)"* ]]
+
+  git switch -q -c feature
+  run git commit -qm feature
+  [ "$status" -eq 0 ]
+}
+
+@test "unborn HEAD の最初の commit は main でも通り、2 回目からは止まる" {
+  git init -q -b main "$TMP/new"
+  cd "$TMP/new" || return 1
+  echo "a" >a.txt
+  git add a.txt
+  run git commit -qm first
+  [ "$status" -eq 0 ]
+  echo "b" >>a.txt
+  git add a.txt
+  run git commit -qm second
+  [ "$status" -ne 0 ]
+}
+
+@test "detached HEAD では commit できる" {
+  git switch -q -c main
+  git switch -q --detach
+  stage_change
+  run git commit -qm detached
+  [ "$status" -eq 0 ]
+}
+
+@test "共通チェックの opt-out では main への commit は止まったままで、--no-verify なら通る" {
+  git switch -q -c main
+  stage_change
+  GLOBAL_GATE_SKIP=1 run git commit -qm skip-env
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"保護ブランチ (main)"* ]]
+
+  git config gate.skip true
+  run git commit -qm skip-config
+  [ "$status" -ne 0 ]
+  git config --unset gate.skip
+
+  touch .git/GATE_DISABLED
+  run git commit -qm skip-file
+  [ "$status" -ne 0 ]
+  [ ! -s "$GATE_STUB_LOG" ]
+
+  run git commit --no-verify -qm no-verify
+  [ "$status" -eq 0 ]
+}
+
+@test "作業ブランチの最初の push と fast-forward の push は通る" {
+  add_remote
+  run git push -q -u origin work
+  [ "$status" -eq 0 ]
+  stage_change
+  git commit -qm second
+  run git push -q
+  [ "$status" -eq 0 ]
+  [ "$(remote_sha refs/heads/work)" = "$(git rev-parse HEAD)" ]
+}
+
+@test "リモートに既にある main / master への push と削除は止まり、ローカル hook へ連鎖しない" {
+  add_remote
+  make_local_hook pre-push 'echo "local-pre-push" >>"$GATE_STUB_LOG"'
+  git push -q --no-verify origin work:main work:master
+  stage_change
+  git commit -qm second
+  for branch in main master; do
+    before=$(remote_sha "refs/heads/$branch")
+    run git push origin "work:$branch"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"保護ブランチ ($branch) への push"* ]]
+    run git push origin --delete "$branch"
+    [ "$status" -ne 0 ]
+    [ "$(remote_sha "refs/heads/$branch")" = "$before" ]
+  done
+  run ! grep -q "local-pre-push" "$GATE_STUB_LOG"
+}
+
+@test "push 先のリモートの HEAD が指すブランチへの push は止まる" {
+  add_remote upstream
+  git push -q --no-verify upstream work:develop
+  git symbolic-ref refs/remotes/upstream/HEAD refs/remotes/upstream/develop
+  stage_change
+  git commit -qm second
+  run git push upstream work:develop
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"保護ブランチ (develop) への push"* ]]
+  # 別のリモートの HEAD は見ない
+  add_remote
+  git push -q --no-verify origin work~1:refs/heads/develop
+  run git push -q origin work:develop
+  [ "$status" -eq 0 ]
+}
+
+@test "空のリモートへの最初の git push -u origin main は通り、その後の main への push は止まる" {
+  git init -q -b main "$TMP/new"
+  cd "$TMP/new" || return 1
+  echo "a" >a.txt
+  git add a.txt
+  git commit -qm first
+  add_remote
+  run git push -q -u origin main
+  [ "$status" -eq 0 ]
+  [ "$(remote_sha refs/heads/main)" = "$(git rev-parse HEAD)" ]
+
+  echo "b" >>a.txt
+  git commit --no-verify -qam second
+  run git push origin main
+  [ "$status" -ne 0 ]
+}
+
+@test "作業ブランチの force push は止まる (--force / +refspec / --force-with-lease)" {
+  add_remote
+  stage_change
+  git commit -qm second
+  git push -q -u origin work
+  before=$(remote_sha refs/heads/work)
+  git commit -q --amend -m amended
+  for args in "--force origin work" "origin +work" "--force-with-lease origin work"; do
+    # shellcheck disable=SC2086
+    run git push $args
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"fast-forward でない push (force push)"* ]]
+  done
+  [ "$(remote_sha refs/heads/work)" = "$before" ]
+}
+
+@test "作業ブランチの削除と、タグの push (fast-forward でない更新を含む) は通る" {
+  add_remote
+  git push -q origin work work:tmp
+  run git push -q origin --delete tmp
+  [ "$status" -eq 0 ]
+  [ -z "$(remote_sha refs/heads/tmp)" ]
+
+  git tag v1
+  run git push -q origin v1
+  [ "$status" -eq 0 ]
+  other=$(git commit-tree -m other "HEAD^{tree}")
+  git tag -f v1 "$other"
+  run git push -q --force origin v1
+  [ "$status" -eq 0 ]
+  [ "$(remote_sha refs/tags/v1)" = "$other" ]
+}
+
+@test "リモートの object が手元に無い (他所で push された後に fetch していない) force push は止まる" {
+  add_remote
+  git push -q -u origin work
+  git clone -q "$TMP/origin.git" "$TMP/other"
+  echo "other" >>"$TMP/other/README.md"
+  git -C "$TMP/other" commit --no-verify -qam other
+  git -C "$TMP/other" push -q --no-verify origin work
+  before=$(remote_sha refs/heads/work)
+
+  stage_change
+  git commit -qm local
+  run git push --force origin work
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"手元に無く"*"git fetch してから"* ]]
+  [ "$(remote_sha refs/heads/work)" = "$before" ]
+}
+
+@test "リポジトリ自身の pre-push hook に、標準入力が同じ内容で渡る" {
+  add_remote
+  # 最後の行まで改行で終わっていないと read が読み落とすため、末尾の改行が保たれていることも確かめられる
+  make_local_hook pre-push 'while read -r lref lsha rref rsha; do echo "local-pre-push $1 $lref $lsha $rref $rsha" >>"$GATE_STUB_LOG"; done'
+  run git push -q origin work work:tmp
+  [ "$status" -eq 0 ]
+  sha=$(git rev-parse HEAD)
+  zero=$(printf '%040d' 0)
+  grep -qx "local-pre-push origin refs/heads/work $sha refs/heads/work $zero" "$GATE_STUB_LOG"
+  grep -qx "local-pre-push origin refs/heads/work $sha refs/heads/tmp $zero" "$GATE_STUB_LOG"
+}
+
+@test "git worktree でも保護ブランチへの commit と push は止まる" {
+  add_remote
+  git push -q --no-verify origin work:main
+  git worktree add -q "$TMP/wt" -b main
+  cd "$TMP/wt" || return 1
+  stage_change
+  run git commit -qm wt
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"保護ブランチ (main)"* ]]
+  git commit --no-verify -qm wt
+  run git push origin main
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"保護ブランチ (main) への push"* ]]
+}
+
+@test "submodule でも保護ブランチへの commit は止まる" {
+  git init -q -b main "$TMP/subsrc"
+  echo "sub" >"$TMP/subsrc/sub.txt"
+  git -C "$TMP/subsrc" add sub.txt
+  git -C "$TMP/subsrc" commit --no-verify -qm init
+  git submodule add -q "$TMP/subsrc" sub
+  cd sub || return 1
+  git switch -q main
+  echo "change" >>sub.txt
+  git add sub.txt
+  run git commit -qm sub
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"保護ブランチ (main)"* ]]
 }
 
 @test "実物の pre-commit で、stage した内容を検査し、YAML は構文だけを見て、リポジトリの .typos.toml も効く" {
