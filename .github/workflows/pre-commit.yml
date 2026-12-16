@@ -13,6 +13,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # skip-cheatsheet-sync ラベルの付け外しでも実行し直す
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -77,7 +79,8 @@ jobs:
 
       # --all-files では staged が無く cheatsheet-sync が常に通るため、PR では比較元との差分で検査する
       - name: Check cheatsheet sync against PR base
-        if: github.event_name == 'pull_request'
+        # キーバインドに関係しない変更は skip-cheatsheet-sync ラベルを付けて飛ばす (ローカルの SKIP=cheatsheet-sync は CI に引き継がれない)
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'skip-cheatsheet-sync')
         env:
           BASE_REF: ${{ github.base_ref }}
         run: pre-commit run cheatsheet-sync --from-ref "origin/$BASE_REF" --to-ref HEAD --show-diff-on-failure

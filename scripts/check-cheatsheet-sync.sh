@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # キーバインド定義 (nvim / WezTerm / tmux) を変更したのに docs/CHEATSHEET.md が更新されていなければエラーにする。
 # 通常は staged の変更を見る。pre-commit に --from-ref / --to-ref が渡されたとき (CI の PR 検査) は、その 2 つの ref の merge-base からの差分 (A...B) を見る。
-# キーバインドに関係しない変更は `SKIP=cheatsheet-sync git commit ...` で通す
+# キーバインドに関係しない変更は `SKIP=cheatsheet-sync git commit ...` で通す。CI の PR では skip-cheatsheet-sync ラベルでこの検査を飛ばす (pre-commit.yml)
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -13,8 +13,8 @@ keybind_pattern() {
   case "$1" in
     nvim/lua/keybinds.lua | wezterm/keybinds.lua) echo "" ;;
     nvim/lua/extensions/*.lua) echo 'keymap|keys|mapping|(^|[^[:alnum:]_])map\(|<leader>|<Plug>|<[CMSD]-' ;;
-    wezterm/wezterm.lua) echo 'leader|keys' ;;
-    tmux/tmux.conf) echo '^[+-][[:space:]]*(un)?bind|prefix' ;;
+    wezterm/wezterm.lua) echo 'leader|keys|key_tables|disable_default_key_bindings' ;;
+    tmux/tmux.conf) echo '^[+-][[:space:]]*((un)?bind|if-shell.*bind)|prefix' ;;
     *) return 1 ;;
   esac
 }
@@ -32,13 +32,14 @@ if grep -qxF "$CHEATSHEET" <<<"$updated"; then
   exit 0
 fi
 
-staged="$(git diff --name-only --diff-filter=ACDMR "${diff_args[@]}")"
+# リネームは削除 + 追加として見る (リネーム元が監視対象のとき見落とさないため)
+staged="$(git diff --no-renames --name-only --diff-filter=ACDMR "${diff_args[@]}")"
 
 changed=()
 while IFS= read -r file; do
   [ -n "$file" ] || continue
   pattern="$(keybind_pattern "$file")" || continue
-  lines="$(git diff -U0 "${diff_args[@]}" -- "$file" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' || true)"
+  lines="$(git diff --no-renames -U0 "${diff_args[@]}" -- "$file" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' || true)"
   if [ -z "$pattern" ] || grep -qE "$pattern" <<<"$lines"; then
     changed+=("$file")
   fi
@@ -47,6 +48,6 @@ done <<<"$staged"
 if [ "${#changed[@]}" -gt 0 ]; then
   echo "ERROR: キーバインド定義を変更していますが $CHEATSHEET が更新されていません:" >&2
   printf '  %s\n' "${changed[@]}" >&2
-  echo "$CHEATSHEET を更新して stage してください。キーバインドに関係しない変更なら SKIP=cheatsheet-sync git commit ... で通せます" >&2
+  echo "$CHEATSHEET を更新して stage してください。キーバインドに関係しない変更なら SKIP=cheatsheet-sync git commit ... で通せます (CI では PR に skip-cheatsheet-sync ラベルを付ける)" >&2
   exit 1
 fi

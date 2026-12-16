@@ -49,11 +49,16 @@ while IFS= read -r line; do
   check="$src"
   if [ "${src##*/}" = "*" ]; then
     wildcard=1
-    check="${src%/*}"
+    check="."
+    if [[ "$src" == */* ]]; then
+      check="${src%/*}"
+    fi
   fi
 
-  registered=0
-  if [ "$wildcard" -eq 1 ] && [ -d "$check" ]; then
+  if [ "$wildcard" -eq 0 ]; then
+    sections+=("$section")
+    dsts+=("$dst")
+  elif [ -d "$check" ]; then
     # リンク先にスラッシュが無い (ホーム直下) ときは親が空になる
     dst_parent=""
     if [[ "$dst" == */* ]]; then
@@ -63,12 +68,7 @@ while IFS= read -r line; do
       [ -e "$entry" ] || continue
       sections+=("$section")
       dsts+=("${dst_parent}${entry##*/}")
-      registered=1
     done
-  fi
-  if [ "$registered" -eq 0 ]; then
-    sections+=("$section")
-    dsts+=("$dst")
   fi
 
   case "$check" in
