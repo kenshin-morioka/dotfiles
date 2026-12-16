@@ -9,7 +9,7 @@
 
 - **設定ファイルの追加・移動・削除**時は、必ず `symlinks.txt` を確認・更新すること
 - ファイルをリネームした場合、古いシンボリックリンクが残るため `mise run unlink && mise run link` が必要になることを伝えること
-- ディレクトリ単位でリンクされているもの（nvim, wezterm, mise, atuin, sheldon, act, flipper, github-copilot, cowsay, agents/checklists, agents/hooks, agents/claude/agents, agents/codex/agents, agents/codex/rules）は、配下にファイルを追加するだけで自動的にリンク先に反映される
+- ディレクトリ単位でリンクされているもの（nvim, wezterm, mise, atuin, sheldon, act, flipper, github-copilot, cowsay, agents/checklists, agents/hooks, agents/claude/agents, agents/codex/rules）は、配下にファイルを追加するだけで自動的にリンク先に反映される
 - `symlinks.txt` で元ファイル末尾が `*` の行（スキル）は配下のエントリを個別にリンクする。スキルを追加した場合は `mise run link` の再実行が必要
 
 ### ホーム配下のリンク一覧
@@ -33,7 +33,7 @@ AI エージェントの設定はすべて `agents/` に置く。`agents/` は�
 - `agents/hooks/` — Claude Code / Codex 共有の hook スクリプト（`~/.claude/hooks` と `~/.codex/hooks` の両方にディレクトリ単位でリンク）。両ツールとも hook の入力 JSON（`tool_name` / `tool_input.command` / `cwd`）と exit 2 によるブロックが同じ形式なので、スクリプトを共有する。登録は各ツールの設定（`agents/claude/settings.json`、`agents/codex/hooks.json`）で行う
 - `agents/claude/` — Claude Code 固有（`settings.json`, subagent, statusline）。`~/.claude/` 配下にリンクされる
 - `agents/pi/` — pi 固有（`settings.json` と `extensions/` を `~/.pi/agent/` にリンク。方針は `docs/PI_AGENT.md`）。共有 hook は `~/.claude/hooks` 経由で参照する（`~/.pi/agent/hooks/` を作ると旧形式の移行警告が出る）
-- `agents/codex/` — Codex 固有（`hooks.json`・`agents/`・`rules/` を `~/.codex/` 配下にリンク。`rules/default.rules` には Codex の TUI で許可したコマンドが追記される）。`dotfiles.config.toml`（`~/.codex/dotfiles.config.toml`、`codex --profile dotfiles` が読む）は Codex が hook の trust 状態を書き込むため追跡外で、雛形 `dotfiles.config.toml.example` から `mise run codex-init` で生成する。雛形に入れたい設定変更は `.example` 側に書く
+- `agents/codex/` — Codex 固有（`hooks.json`・`rules/` を `~/.codex/` 配下にリンク。`rules/default.rules` には Codex の TUI で許可したコマンドが追記される）。`dotfiles.config.toml`（`~/.codex/dotfiles.config.toml`、`codex --profile dotfiles` が読む）は Codex が hook の trust 状態を書き込むため追跡外で、雛形 `dotfiles.config.toml.example` から `mise run codex-init` で生成する。雛形に入れたい設定変更は `.example` 側に書く
 
 ## pre-commit フック
 
