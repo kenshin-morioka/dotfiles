@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # symlinks.txt の整合性を検査する (書式は symlinks.txt 冒頭のコメントを参照)
 # - 元ファイルが存在しない行はエラー (.gitignore 対象と submodule agents/ 配下は CI で取得されないため除く)
-# - 同じプラットフォームで有効になる行のリンク先が重複していたらエラー
+# - 同じプラットフォームで有効になる行のリンク先が重複していたらエラー (末尾 `*` の行は配下を展開した名前で比較する)
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -43,21 +43,42 @@ while IFS= read -r line; do
   fi
   dst="${line%%:*}"
   src="${line#*:}"
-  sections+=("$section")
-  dsts+=("$dst")
 
-  # 末尾 `*` は配下を個別にリンクする行なので、親ディレクトリの存在を見る
+  # 末尾 `*` は配下を個別にリンクする行なので、親ディレクトリの存在を見る。リンク先も展開後の名前で重複を判定する
+  wildcard=0
   check="$src"
   if [ "${src##*/}" = "*" ]; then
+    wildcard=1
     check="${src%/*}"
   fi
+
+  registered=0
+  if [ "$wildcard" -eq 1 ] && [ -d "$check" ]; then
+    for entry in "$check"/*; do
+      [ -e "$entry" ] || continue
+      sections+=("$section")
+      dsts+=("${dst%/*}/${entry##*/}")
+      registered=1
+    done
+  fi
+  if [ "$registered" -eq 0 ]; then
+    sections+=("$section")
+    dsts+=("$dst")
+  fi
+
   case "$check" in
     agents | agents/*) continue ;; # submodule (CI では空)
   esac
   if git check-ignore -q --no-index "$check"; then
     continue
   fi
-  if [ ! -e "$check" ] && [ ! -L "$check" ]; then
+  if [ "$wildcard" -eq 1 ]; then
+    # mise run link は親がディレクトリでなければ skip する
+    if [ ! -d "$check" ]; then
+      echo "ERROR: symlinks.txt:$lineno 末尾 * の元がディレクトリではありません (存在しない場合も含む): $check" >&2
+      status=1
+    fi
+  elif [ ! -e "$check" ] && [ ! -L "$check" ]; then
     echo "ERROR: symlinks.txt:$lineno 元ファイルが存在しません: $check" >&2
     status=1
   fi

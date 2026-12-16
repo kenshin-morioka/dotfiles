@@ -23,6 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # cheatsheet-sync が PR の比較元との差分を取るため、履歴を全件取得する
+          fetch-depth: 0
 
       - name: Install lint tools
         # Linuxbrew は ubuntu ランナーにプリインストールされているが、デフォルトでは PATH に
@@ -47,3 +50,10 @@ jobs:
 
       - name: Run pre-commit on all files
         run: pre-commit run --all-files --show-diff-on-failure
+
+      # --all-files では staged が無く cheatsheet-sync が常に通るため、PR では比較元との差分で検査する
+      - name: Check cheatsheet sync against PR base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: pre-commit run cheatsheet-sync --from-ref "origin/$BASE_REF" --to-ref HEAD --show-diff-on-failure

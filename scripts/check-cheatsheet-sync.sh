@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# キーバインド定義 (nvim / WezTerm / tmux) を staged で変更したのに docs/CHEATSHEET.md が staged でなければエラーにする。
-# staged の変更だけを見るため、CI の `pre-commit run --all-files` (staged なし) では常に通る。
+# キーバインド定義 (nvim / WezTerm / tmux) を変更したのに docs/CHEATSHEET.md が更新されていなければエラーにする。
+# 通常は staged の変更を見る。pre-commit に --from-ref / --to-ref が渡されたとき (CI の PR 検査) は、その 2 つの ref の差分を見る。
 # キーバインドに関係しない変更は `SKIP=cheatsheet-sync git commit ...` で通す
 set -euo pipefail
 
@@ -19,17 +19,25 @@ keybind_pattern() {
   esac
 }
 
-staged="$(git diff --cached --name-only --diff-filter=ACDMR)"
+if [ -n "${PRE_COMMIT_FROM_REF:-}" ] && [ -n "${PRE_COMMIT_TO_REF:-}" ]; then
+  diff_args=("$PRE_COMMIT_FROM_REF" "$PRE_COMMIT_TO_REF")
+else
+  diff_args=(--cached)
+fi
 
-if grep -qxF "$CHEATSHEET" <<<"$staged"; then
+# CHEATSHEET の削除は更新として扱わない (追加・変更・リネームだけを見る)
+updated="$(git diff --name-only --diff-filter=ACMR "${diff_args[@]}")"
+if grep -qxF "$CHEATSHEET" <<<"$updated"; then
   exit 0
 fi
+
+staged="$(git diff --name-only --diff-filter=ACDMR "${diff_args[@]}")"
 
 changed=()
 while IFS= read -r file; do
   [ -n "$file" ] || continue
   pattern="$(keybind_pattern "$file")" || continue
-  lines="$(git diff --cached -U0 -- "$file" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' || true)"
+  lines="$(git diff -U0 "${diff_args[@]}" -- "$file" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' || true)"
   if [ -z "$pattern" ] || grep -qE "$pattern" <<<"$lines"; then
     changed+=("$file")
   fi

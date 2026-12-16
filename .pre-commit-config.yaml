@@ -43,7 +43,7 @@ repos:
         pass_filenames: false
         always_run: true
 
-      # キーバインド定義を変更したら docs/CHEATSHEET.md も更新したか (staged の変更だけを見る。CI では常に通る)
+      # キーバインド定義を変更したら docs/CHEATSHEET.md も更新したか (staged の変更を見る。CI の PR では pre-commit.yml が --from-ref / --to-ref で別途実行する)
       - id: cheatsheet-sync
         name: check cheatsheet is updated with keybinds
         entry: scripts/check-cheatsheet-sync.sh
