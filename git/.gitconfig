@@ -1,5 +1,7 @@
 [include]
 	path = ~/.gitconfig.local
+	# 全リポジトリ共通ゲート (core.hooksPath)。リンクされるまでは無視される (git/gate.gitconfig 参照)
+	path = ~/.config/git/gate.gitconfig
 [ghq]
 	root = ~/src
 [core]

@@ -32,11 +32,16 @@
 .codex/hooks:agents/hooks
 .claude/statusline-command.sh:agents/claude/statusline-command.sh
 .codex/dotfiles.config.toml:agents/codex/dotfiles.config.toml
+.codex/hooks.json:agents/codex/hooks.json
+.codex/rules:agents/codex/rules
 .claude/skills/*:agents/skills/*
 .agents/skills/*:agents/skills/*
 .cowsay:cowsay
 .gitconfig:git/.gitconfig
 .gitconfig.local:git/.gitconfig.local
+# 全リポジトリ共通ゲート。hooksPath を設定する gate.gitconfig は hook より後にリンクする (逆順だと hook が無い期間ができる)
+.config/git/hooks:git/hooks
+.config/git/gate.gitconfig:git/gate.gitconfig
 .ssh/config:ssh/config
 
 # --------------------------------------

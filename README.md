@@ -43,6 +43,7 @@ Basically a single `mise run setup` does everything (idempotent — safe to re-r
 4. Run `mise run setup` — this runs `mise run brew` (packages), `mise run link` (symlinks), `mise run macos-defaults`, `mise run macos-app` (Finder-double-click → Neovim launcher .app), fzf keybindings install, `mise run codex-init` (Codex profile from template), `mise run tmux-init` (TPM), `pre-commit install`, `mise trust`, `mise run brew-sync`, and `mise run brew-check` all at once
 5. Post-install manual steps:
    - Launch tmux and press `Ctrl-b I` to fetch plugins
+   - Launch Codex and run `/hooks` to trust the hooks registered in `~/.codex/hooks.json` (they do not run until trusted; repeat whenever a hook is added or changed)
    - Assign `~/Applications/OpenInNeovim.app` as the default opener via Finder → `Cmd+I` → "Open with" → "Change All...". If TCC prompts get annoying across folders (Desktop / Documents / etc.), add `OpenInNeovim.app` to System Settings → Privacy & Security → Full Disk Access.
 
 Each step can also be run individually (see Tasks below).
@@ -159,6 +160,7 @@ mise run setup
 セットアップ後の手動作業:
 
 - tmux を起動し `Ctrl-b I` (Shift+i) でプラグイン (resurrect / continuum / vim-tmux-navigator 等) を取得
+- Codex を起動し `/hooks` で `~/.codex/hooks.json` の hook を trust する (trust するまで hook は動かない。hook を追加・変更したときも同じ)
 - Finder で対象ファイルを選択 → `Cmd+I` → 「このアプリケーションで開く」を `OpenInNeovim` に変更 → 「すべてを変更...」で拡張子ごとに固定。複数フォルダ (デスクトップ / 書類 等) で毎回 TCC プロンプトが出るのが煩わしい場合は、システム設定 → プライバシーとセキュリティ → フルディスクアクセスに `OpenInNeovim.app` を追加
 
 各ステップは `mise run brew` / `mise run link` のように個別にも実行できます（詳細は後述の「タスク一覧」参照）。
@@ -342,7 +344,8 @@ mise trust ~/src/github.com/kenshin-morioka/dotfiles/mise/config.toml
 ### pre-commitフックの設定
 
 `mise run setup` 実行時に自動で設定されますが、個別に実行する場合は以下の通りです。
+全リポジトリ共通ゲートの `core.hooksPath` があると `pre-commit install` は拒否されるため、その実行に限り空にします。
 
 ```bash
-pre-commit install
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0= pre-commit install
 ```
