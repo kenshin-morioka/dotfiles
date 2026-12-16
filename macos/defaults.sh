@@ -80,14 +80,16 @@ defaults write com.apple.dock autohide-delay -float 0
 defaults write com.apple.dock autohide-time-modifier -float 0.4
 
 # --------------------------------------
-# ホットコーナー (左下は未設定)
+# ホットコーナー
 #
-# 値: 4 = デスクトップ / 11 = アプリ (旧 Launchpad) / 12 = 通知センター
+# 値: 1 = なし / 4 = デスクトップ / 11 = アプリ (旧 Launchpad) / 12 = 通知センター
 # modifier は同時に押す修飾キー (0 = なし)
 defaults write com.apple.dock wvous-tl-corner -int 4
 defaults write com.apple.dock wvous-tl-modifier -int 0
 defaults write com.apple.dock wvous-tr-corner -int 12
 defaults write com.apple.dock wvous-tr-modifier -int 0
+defaults write com.apple.dock wvous-bl-corner -int 1
+defaults write com.apple.dock wvous-bl-modifier -int 0
 defaults write com.apple.dock wvous-br-corner -int 11
 defaults write com.apple.dock wvous-br-modifier -int 0
 
