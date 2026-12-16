@@ -341,7 +341,7 @@ make_min_path() {
   printf 'puts "debugger を使わない"\n# binding.pry は消すこと\n' >ok.rb
   printf 'console.log("debugger");\n' >ok.js
   printf 'def f():\n    print("x")\n' >ok.py
-  printf 'fn main() { println!("x"); }\n' >ok.rs
+  printf 'fn main() {\n    // dbg!(x);\n    println!("dbg!(x)");\n}\n' >ok.rs
   git add ok.rb ok.js ok.py ok.rs
   run git commit -qm ok
   [ "$status" -eq 0 ]

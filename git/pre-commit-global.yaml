@@ -42,7 +42,8 @@ repos:
       - id: no-rust-dbg
         name: no dbg! macro (rust)
         language: pygrep
-        entry: '\bdbg!\('
+        # コメント行と、文字列の中に書かれたものは除く
+        entry: '^(?!\s*//)[^"]*\bdbg!\('
         types: [rust]
 
   # PATH 上のバイナリを使う (無い環境ではゲートが SKIP に加えて飛ばす)
