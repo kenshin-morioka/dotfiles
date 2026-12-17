@@ -205,3 +205,12 @@ description = "MCP サーバー定義を Claude Code (user スコープ) と Cod
 usage = 'flag "--dry-run" help="変更内容を表示するだけで反映しない"'
 quiet = true
 run = 'bash "$MISE_PROJECT_ROOT/scripts/mcp-sync.sh" ${usage_dry_run:+--dry-run}'
+
+# --------------------------------------
+# パッケージマネージャのレジストリ・クールダウン設定 (雛形は pkg-registry/、トークンは 1Password)
+#
+[tasks.pkg-registry-sync]
+description = "npm / pnpm / bun / uv / pip のレジストリ設定とクールダウンを 1Password から生成 (--dry-run で表示のみ)"
+usage = 'flag "--dry-run" help="変更有無を表示するだけで書き換えない"'
+quiet = true
+run = 'bash "$MISE_PROJECT_ROOT/scripts/pkg-registry-sync.sh" ${usage_dry_run:+--dry-run}'
