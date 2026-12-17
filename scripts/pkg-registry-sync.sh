@@ -29,19 +29,39 @@ if ! command -v op >/dev/null 2>&1; then
 fi
 
 xdg_config="${XDG_CONFIG_HOME:-$HOME/.config}"
-if [ "$platform" = macos ]; then
-  pnpm_rc="$HOME/Library/Preferences/pnpm/rc"
+
+# pnpm 10 系と Bun 1.3+ は macOS でも XDG_CONFIG_HOME が設定されていればそちらを優先する
+if [ -n "${XDG_CONFIG_HOME:-}" ]; then
+  pnpm_rc="$XDG_CONFIG_HOME/pnpm/rc"
+  bunfig="$XDG_CONFIG_HOME/.bunfig.toml"
 else
-  pnpm_rc="$xdg_config/pnpm/rc"
+  if [ "$platform" = macos ]; then
+    pnpm_rc="$HOME/Library/Preferences/pnpm/rc"
+  else
+    pnpm_rc="$HOME/.config/pnpm/rc"
+  fi
+  bunfig="$HOME/.bunfig.toml"
+fi
+
+# macOS の pip は XDG_CONFIG_HOME を参照せず、~/Library/Application Support/pip があればそちらを、
+# 無ければ ~/.config/pip/pip.conf を読む
+if [ "$platform" = macos ]; then
+  if [ -d "$HOME/Library/Application Support/pip" ]; then
+    pip_conf="$HOME/Library/Application Support/pip/pip.conf"
+  else
+    pip_conf="$HOME/.config/pip/pip.conf"
+  fi
+else
+  pip_conf="$xdg_config/pip/pip.conf"
 fi
 
 # 雛形 (pkg-registry/ からの相対パス) と出力先の対応
 entries=(
   "npmrc.tmpl:$HOME/.npmrc"
   "pnpm-rc.tmpl:$pnpm_rc"
-  "bunfig.toml.tmpl:$HOME/.bunfig.toml"
+  "bunfig.toml.tmpl:$bunfig"
   "uv.toml.tmpl:$xdg_config/uv/uv.toml"
-  "pip.conf.tmpl:$xdg_config/pip/pip.conf"
+  "pip.conf.tmpl:$pip_conf"
 )
 
 # 一時ファイルはすべて 077 下で作って終了時に必ず削除する
@@ -135,5 +155,21 @@ for entry in "${entries[@]}"; do
   staged=""
   echo "  ✅ $action: $dst"
 done
+
+# pip.conf の uploaded-prior-to = P2D は pip 26.1+ が必要なため、古い pip が入っていれば知らせる
+pip_cmd=""
+if command -v pip3 >/dev/null 2>&1; then
+  pip_cmd="pip3"
+elif command -v pip >/dev/null 2>&1; then
+  pip_cmd="pip"
+fi
+if [ -n "$pip_cmd" ]; then
+  pip_ver=$("$pip_cmd" --version 2>/dev/null | awk '{print $2}' || true)
+  if [[ "$pip_ver" =~ ^([0-9]+)\.([0-9]+) ]]; then
+    if [ "${BASH_REMATCH[1]}" -lt 26 ] || { [ "${BASH_REMATCH[1]}" -eq 26 ] && [ "${BASH_REMATCH[2]}" -lt 1 ]; }; then
+      echo "  ⚠️  $pip_cmd $pip_ver は uploaded-prior-to = P2D に未対応です (pip 26.1+ が必要)" >&2
+    fi
+  fi
+fi
 
 exit "$failed"
