@@ -10,8 +10,12 @@ export LC_ALL=C
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # 管理外として報告しない既知のエントリ ($HOME からの相対パス)
+# ツール自身が管理する同期先・退避ディレクトリのみ例外にし、個別導入された管理外スキルは引き続き表示する
 known_exceptions=(
   ".claude/skills/synced" # Claude Code が管理する実ディレクトリ (AGENTS.md 参照)
+  ".agents/skills/synced" # ツールが管理するスキル同期先ディレクトリ
+  ".claude/skills/.trash" # ツールがスキル削除時に退避するディレクトリ
+  ".agents/skills/.trash" # 同上
 )
 
 problems=0
