@@ -247,12 +247,13 @@ check_push_protection() {
     if is_zero_sha "$local_sha" || is_zero_sha "$remote_sha"; then
       continue
     fi
-    if ! git cat-file -e "$remote_sha" 2>/dev/null; then
+    # push の転送は置換オブジェクトを使わないため、--no-replace-objects で生のオブジェクトと親子関係を判定する
+    if ! git --no-replace-objects cat-file -e "$remote_sha" 2>/dev/null; then
       gate_block "リモートの $remote_ref ($remote_sha) が手元に無く、fast-forward か判定できません。git fetch してから push し直してください"
       blocked=1
       continue
     fi
-    git merge-base --is-ancestor "$remote_sha" "$local_sha"
+    git --no-replace-objects merge-base --is-ancestor "$remote_sha" "$local_sha"
     rc=$?
     case $rc in
       0) ;;

@@ -575,9 +575,13 @@ remote_sha() {
   mkdir -p "$TMP/fakegit"
   cat >"$TMP/fakegit/git" <<EOS
 #!/bin/sh
-if [ "\$1" = "\${FAIL_GIT_CMD:-}" ]; then
-  exit 129
-fi
+for arg in "\$@"; do
+  case \$arg in
+    -*) continue ;;
+  esac
+  [ "\$arg" = "\${FAIL_GIT_CMD:-}" ] && exit 129
+  break
+done
 exec "$real_git" "\$@"
 EOS
   chmod +x "$TMP/fakegit/git"
@@ -671,6 +675,20 @@ EOS
     [ "$status" -ne 0 ]
     [[ "$output" == *"fast-forward でない push (force push)"*"git merge origin/main"* ]]
   done
+  [ "$(remote_sha refs/heads/work)" = "$before" ]
+}
+
+@test "git replace --graft で親子関係を偽装しても、force push は止まる" {
+  add_remote
+  stage_change
+  git commit -qm second
+  git push -q -u origin work
+  before=$(remote_sha refs/heads/work)
+  git commit -q --amend -m amended
+  git replace --graft HEAD "$before"
+  run git push --force origin work
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"fast-forward でない push (force push)"* ]]
   [ "$(remote_sha refs/heads/work)" = "$before" ]
 }
 
