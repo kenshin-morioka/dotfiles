@@ -102,11 +102,20 @@ jobs:
           mkdir -p "$tmp/repo" "$tmp/home" "$tmp/bin"
           printf '{"ok":true}\n' > "$tmp/repo/claude.json"
           ln -s "$tmp/repo/claude.json" "$tmp/home/.claude.json"
-          # Linux の pgrep -x は /proc/<pid>/comm を見るため、実行ファイル名を claude にして起動する
-          cp "$(command -v sleep)" "$tmp/bin/claude"
-          "$tmp/bin/claude" 30 &
+          # Linux の pgrep -x は /proc/<pid>/comm を見る。shebang 付きスクリプトはファイル名が comm になる
+          # (uutils coreutils のマルチコールバイナリ回避のため sleep をリネームコピーしない)
+          cat <<'EOF' > "$tmp/bin/claude"
+          #!/bin/sh
+          sleep 30 &
+          child=$!
+          trap 'kill "$child" 2>/dev/null || true; exit 0' TERM INT
+          wait "$child"
+          EOF
+          chmod +x "$tmp/bin/claude"
+          "$tmp/bin/claude" &
           pid=$!
           sleep 0.2
+          kill -0 "$pid" || { echo "NG: ダミーの claude プロセスが起動していません"; exit 1; }
           out=""
           if out=$(HOME="$tmp/home" MISE_PROJECT_ROOT="$tmp/repo" bash scripts/claude-json-migrate.sh 2>&1); then
             echo "NG: claude 実行中なのに移行が成功してしまいました"
