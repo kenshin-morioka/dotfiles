@@ -57,7 +57,7 @@ zsh (sheldon)・tmux (TPM)・Neovim (lazy.nvim) のプラグインと、TPM・la
 - zsh プラグイン: `sheldon/plugins.toml` の `rev` とコメントを書き換える。SHA は `git ls-remote <URL> '<タグ>' '<タグ>^{}'` の `^{}` の行（なければタグ本体）を使う
 - tmux プラグイン: `tmux/tmux.conf` の `@plugin` のタグを書き換え、`~/.config/tmux/plugins/<repo>` を削除して tmux で prefix + I
 - TPM 本体: `scripts/tmux-init.sh` の `tpm_rev` と `tmux/tmux.conf` のタグを同じ版に揃える。導入済みの `~/.config/tmux/plugins/tpm` は `fetch` して `checkout <SHA>` で切り替える
-- Neovim プラグイン・lazy.nvim 本体: `mise run nvim-update`（公開から 2 日以上たった版へ更新し、`nvim/lazy-lock.json` の PR を作成）
+- Neovim プラグイン・lazy.nvim 本体: `mise run nvim-update`（公開から 2 日以上たった版へ更新し、`nvim/lazy-lock.json` の PR を作成。WSL では使わない。詳細は [docs/WINDOWS.md](docs/WINDOWS.md) を参照）
 
 ## トラブルシューティング
 
