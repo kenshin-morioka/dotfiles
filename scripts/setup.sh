@@ -42,6 +42,9 @@ echo "🪝 pre-commit フックを設定中..."
 cd "$MISE_PROJECT_ROOT" && GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0='' pre-commit install
 echo "🤝 mise 設定を信頼中..."
 mise trust "$MISE_PROJECT_ROOT/mise/config.toml" || true
+# 後続の mise install (pypi / npm) がガード付きレジストリとクールダウンを通るよう先に反映する。
+# 1Password 未サインイン・op 未導入でも後続のセットアップは続ける
+mise run pkg-registry-sync || echo "⚠️  パッケージマネージャのレジストリ設定を同期できませんでした。1Password にサインイン後に mise run pkg-registry-sync を実行してください"
 # tflint は Homebrew ではなく mise (mise/config.toml) で管理している。task.run_auto_install = false のため明示的にインストールする
 echo "🔧 tflint をインストール中..."
 mise install tflint

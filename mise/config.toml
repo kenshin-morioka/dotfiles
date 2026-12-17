@@ -1,16 +1,18 @@
 [tools]
-node = "24.7.0"
+# npm 11.10+ (min-release-age 対応) を含む版を使用
+node = "24.24.0"
 go = ['1.23.6']
 ruby = "3.4.8"
 pnpm = "10.27.0"
 bun = "1.3.12"
-"npm:@earendil-works/pi-coding-agent" = "latest"
+# 公開直後の版を入れないよう latest は使わず、公開から 2 日以上たった版に固定する
+"npm:@earendil-works/pi-coding-agent" = "1.10.0"
 # 認証のバグを避けるため 1.5.0 に固定
 "pypi:mcp-proxy-for-aws" = "1.5.0"
 tflint = "0.64.0"
 # macOS は Homebrew cask で入るため、cask の無い Linux (WSL 含む) でのみ mise で入れる
-"npm:@anthropic-ai/claude-code" = { version = "latest", os = ["linux"] }
-"npm:@openai/codex" = { version = "latest", os = ["linux"] }
+"npm:@anthropic-ai/claude-code" = { version = "2.1.347", os = ["linux"] }
+"npm:@openai/codex" = { version = "0.177.4", os = ["linux"] }
 
 [settings]
 idiomatic_version_file_enable_tools = ["ruby", "node"]
