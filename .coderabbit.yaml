@@ -1,6 +1,9 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 language: ja-JP
 reviews:
+  # lazy-lock.json はロックファイルのため除外する（これのみの差分 PR はレビュー対象 0 件でスキップされる）
+  path_filters:
+    - "!**/lazy-lock.json"
   auto_review:
     enabled: true
     drafts: false
