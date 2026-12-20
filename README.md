@@ -52,12 +52,12 @@ Windows は WSL2 (Ubuntu + Linuxbrew) で動かします。手順は [docs/WINDO
 
 ## プラグインの版固定と更新
 
-zsh (sheldon)・tmux (TPM)・Neovim (lazy.nvim) のプラグインと、TPM・lazy.nvim 本体はタグ・コミットで固定しています。更新するときは、最新リリースタグのうち公開から 2 日以上たったものを選びます（公開日は各リポジトリのリリースページで確認）。
+zsh (sheldon)・tmux (TPM)・Neovim (lazy.nvim) のプラグインと、TPM・lazy.nvim 本体はタグ・コミットで固定し、公開から 2 日以上たった版へ更新します。手動更新するものは各リポジトリのリリースページで公開日を確認し、最新リリースタグを選びます。
 
 - zsh プラグイン: `sheldon/plugins.toml` の `rev` とコメントを書き換える。SHA は `git ls-remote <URL> '<タグ>' '<タグ>^{}'` の `^{}` の行（なければタグ本体）を使う
 - tmux プラグイン: `tmux/tmux.conf` の `@plugin` のタグを書き換え、`~/.config/tmux/plugins/<repo>` を削除して tmux で prefix + I
 - TPM 本体: `scripts/tmux-init.sh` の `tpm_rev` と `tmux/tmux.conf` のタグを同じ版に揃える。導入済みの `~/.config/tmux/plugins/tpm` は `fetch` して `checkout <SHA>` で切り替える
-- Neovim プラグイン・lazy.nvim 本体: `mise run nvim-update`（公開から 2 日以上たった版へ更新し、`nvim/lazy-lock.json` の PR を作成。WSL では使わない。詳細は [docs/WINDOWS.md](docs/WINDOWS.md) を参照）
+- Neovim プラグイン・lazy.nvim 本体: `mise run nvim-update`（`nvim/lua/extensions/lazy-min-age.lua` によりコミット・タグ日時から 2 日以上たった版へ自動限定して更新し、`nvim/lazy-lock.json` の PR を作成。WSL では使わない。詳細は [docs/WINDOWS.md](docs/WINDOWS.md) を参照）
 
 ## トラブルシューティング
 
