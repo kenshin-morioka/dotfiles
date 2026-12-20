@@ -43,11 +43,11 @@ Windows は WSL2 (Ubuntu + Linuxbrew) で動かします。手順は [docs/WINDO
 
 ## マシンローカル設定
 
-マシン固有の設定は git 追跡外のファイルに置きます。リポジトリ配下に新規作成したファイルは、作成後に `mise run link` を実行してリンクします。
+マシン固有の設定は git 追跡外のファイルに置きます。リンク対象のファイルをリポジトリ配下に新規作成した場合は、作成後に `mise run link` を実行します。
 
 - `zsh/.zshrc.local`（`~/.zshrc.local` にリンク）
 - `git/.gitconfig.local`（`~/.gitconfig.local` にリンク。Git のユーザー情報）
-- `git/.gitconfig.work`（使う場合は `git/.gitconfig.local` から `includeIf` で読み込む）
+- `git/.gitconfig.work`（リンクされない。使う場合は `git/.gitconfig.local` の `includeIf` でリポジトリ内のパス（`~/src/github.com/kenshin-morioka/dotfiles/git/.gitconfig.work` 等）を指定して読み込む）
 - `~/.ssh/config.local`（`ssh/config` の先頭から `Include` で読み込む）
 
 ## プラグインの版固定と更新
