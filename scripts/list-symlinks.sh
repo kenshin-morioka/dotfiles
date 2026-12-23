@@ -4,9 +4,9 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 case "$("$root/scripts/platform.sh")" in
-  macos) active=" all macos " ;;
-  linux) active=" all linux " ;;
-  wsl) active=" all linux wsl " ;;
+  macos) active_sections=" all macos " ;;
+  linux) active_sections=" all linux " ;;
+  wsl) active_sections=" all linux wsl " ;;
 esac
 
 section=all
@@ -25,7 +25,7 @@ while IFS= read -r line; do
     esac
     continue
   fi
-  if [[ "$active" == *" $section "* ]]; then
+  if [[ "$active_sections" == *" $section "* ]]; then
     echo "$line"
   fi
 done <"$root/symlinks.txt"

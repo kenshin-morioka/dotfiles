@@ -5,7 +5,7 @@ echo "🔗 シンボリックリンクを作成中..."
 # 既存の実ファイル・実ディレクトリの退避先。リンク先と同じ場所に置くと、スキルのディレクトリ等では
 # 退避物が別のスキルとして読み込まれるため、ツールがスキャンしない XDG state 配下に置く
 backup_root="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/backup/$(date +%Y%m%d%H%M%S)"
-link_one() {
+backup_and_link() {
   local src="$1" dst="$2"
   if [ -e "$dst" ] && [ ! -L "$dst" ]; then
     local backup="$backup_root/${dst#"$HOME"/}" n=1
@@ -35,7 +35,7 @@ link_one() {
     fi
     for entry in "$src_dir"/*; do
       [ -e "$entry" ] || continue
-      link_one "$entry" "$dst_dir/${entry##*/}"
+      backup_and_link "$entry" "$dst_dir/${entry##*/}"
     done
     continue
   fi
@@ -43,7 +43,7 @@ link_one() {
     echo "  skip: $src (not found)"
     continue
   fi
-  link_one "$src" "$dst"
+  backup_and_link "$src" "$dst"
 done
 # 旧構成の ~/.claude.json のリンクは、Claude Code の実行中に差し替えないよう案内だけ出す (claude-json-migrate 参照)
 if [ -L "$HOME/.claude.json" ] && { [ "$(readlink "$HOME/.claude.json")" = "$MISE_PROJECT_ROOT/claude.json" ] || [ "$HOME/.claude.json" -ef "$MISE_PROJECT_ROOT/claude.json" ]; }; then

@@ -85,7 +85,7 @@ vim.keymap.set("v", "<S-Tab>", "<gv")
 
 -- LuaSnip のプレースホルダ選択中 (スニペット展開直後の select モード) は
 -- インデントではなくプレースホルダ間のジャンプに使う
-local function select_tab(dir, indent_keys)
+local function jump_snippet_or_indent(dir, indent_keys)
     return function()
         local ok, ls = pcall(require, "luasnip")
         if ok and ls.locally_jumpable(dir) then
@@ -95,8 +95,8 @@ local function select_tab(dir, indent_keys)
         vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(indent_keys, true, false, true), "n", false)
     end
 end
-vim.keymap.set("s", "<Tab>", select_tab(1, "<C-g>>gv<C-g>"))
-vim.keymap.set("s", "<S-Tab>", select_tab(-1, "<C-g><gv<C-g>"))
+vim.keymap.set("s", "<Tab>", jump_snippet_or_indent(1, "<C-g>>gv<C-g>"))
+vim.keymap.set("s", "<S-Tab>", jump_snippet_or_indent(-1, "<C-g><gv<C-g>"))
 
 vim.cmd("cnoreabbrev nw noautocmd w")
 

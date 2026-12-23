@@ -42,7 +42,7 @@ lint.linters.typos.parser = function(output)
 end
 
 -- linters_by_ft['*'] は nvim-lint が解釈しないため、全ファイル共通の typos は明示的に実行する
-local function try_lint()
+local function lint_current_file()
   lint.try_lint()
   lint.try_lint('typos')
 end
@@ -61,4 +61,4 @@ vim.api.nvim_create_autocmd({ 'BufWritePost', 'BufReadPost', 'InsertLeave' }, {
   end,
 })
 
-vim.keymap.set('n', '<leader>ll', try_lint, { desc = 'Lint current file' })
+vim.keymap.set('n', '<leader>ll', lint_current_file, { desc = 'Lint current file' })

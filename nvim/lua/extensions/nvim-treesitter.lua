@@ -10,7 +10,7 @@ ts.install(ensure_installed)
 
 ---@param bufnr number
 ---@param lang string
-local function attach(bufnr, lang)
+local function enable_treesitter(bufnr, lang)
   -- 初回パースが重い巨大ファイルに加え、minified 等の超長行ファイルも 1 行分のハイライト処理で描画がフリーズする
   local name = vim.api.nvim_buf_get_name(bufnr)
   local stat = name ~= '' and vim.uv.fs_stat(name) or nil
@@ -39,11 +39,11 @@ vim.api.nvim_create_autocmd('FileType', {
     end
 
     if vim.tbl_contains(ts.get_installed(), lang) then
-      attach(ev.buf, lang)
+      enable_treesitter(ev.buf, lang)
     elseif vim.tbl_contains(ts.get_available(), lang) then
       ts.install(lang):await(function()
         if vim.api.nvim_buf_is_valid(ev.buf) then
-          attach(ev.buf, lang)
+          enable_treesitter(ev.buf, lang)
         end
       end)
     end

@@ -1,9 +1,9 @@
 local M = {}
 
-M.size_limit = 256 * 1024
-M.line_limit = 3000
+M.size_limit_bytes = 256 * 1024
+M.line_count_limit = 3000
 -- 超長行は treesitter のキャプチャ処理が1行に集中し描画がフリーズする
-M.long_line_limit = 5000
+M.line_length_limit = 5000
 
 ---@param bufnr number|nil
 ---@return boolean
@@ -21,7 +21,7 @@ function M.has_long_line(bufnr)
 
   local long = false
   for _, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
-    if #line > M.long_line_limit then
+    if #line > M.line_length_limit then
       long = true
       break
     end
@@ -43,8 +43,8 @@ function M.is_big(bufnr)
 
   local name = vim.api.nvim_buf_get_name(bufnr)
   local stat = name ~= '' and vim.uv.fs_stat(name) or nil
-  local big = (stat ~= nil and stat.size > M.size_limit)
-    or (vim.api.nvim_buf_is_loaded(bufnr) and vim.api.nvim_buf_line_count(bufnr) > M.line_limit)
+  local big = (stat ~= nil and stat.size > M.size_limit_bytes)
+    or (vim.api.nvim_buf_is_loaded(bufnr) and vim.api.nvim_buf_line_count(bufnr) > M.line_count_limit)
     or M.has_long_line(bufnr)
 
   -- 読み込み前のバッファは行数が確定していないためキャッシュしない
@@ -55,7 +55,7 @@ function M.is_big(bufnr)
 end
 
 ---@param bufnr number
-local function invalidate(bufnr)
+local function clear_cached_result(bufnr)
   vim.b[bufnr].bigfile = nil
   vim.b[bufnr].bigfile_long_line = nil
 end
@@ -65,14 +65,14 @@ local group = vim.api.nvim_create_augroup('bigfile_detect', {})
 vim.api.nvim_create_autocmd('BufWritePost', {
   group = group,
   callback = function(ev)
-    invalidate(ev.buf)
+    clear_cached_result(ev.buf)
   end,
 })
 
 vim.api.nvim_create_autocmd('BufReadPost', {
   group = group,
   callback = function(ev)
-    invalidate(ev.buf)
+    clear_cached_result(ev.buf)
     if M.is_big(ev.buf) then
       vim.notify(
         ('bigfile: %s は巨大ファイルのため一部の重い機能を無効化しました'):format(

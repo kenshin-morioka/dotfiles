@@ -22,27 +22,27 @@ else
   diff_args=(--cached)
 fi
 
-updated="$(git diff --name-only --diff-filter=ACMR "${diff_args[@]}")"
-if grep -qxF "$CHEATSHEET" <<<"$updated"; then
+updated_files="$(git diff --name-only --diff-filter=ACMR "${diff_args[@]}")"
+if grep -qxF "$CHEATSHEET" <<<"$updated_files"; then
   exit 0
 fi
 
 # リネームは削除 + 追加として見る (リネーム元が監視対象のとき見落とさないため)
-staged="$(git diff --no-renames --name-only --diff-filter=ACDMR "${diff_args[@]}")"
+changed_files="$(git diff --no-renames --name-only --diff-filter=ACDMR "${diff_args[@]}")"
 
-changed=()
+changed_keybind_files=()
 while IFS= read -r file; do
   [ -n "$file" ] || continue
   pattern="$(keybind_pattern "$file")" || continue
-  lines="$(git diff --no-renames -U0 "${diff_args[@]}" -- "$file" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' || true)"
-  if [ -z "$pattern" ] || grep -qE "$pattern" <<<"$lines"; then
-    changed+=("$file")
+  changed_lines="$(git diff --no-renames -U0 "${diff_args[@]}" -- "$file" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' || true)"
+  if [ -z "$pattern" ] || grep -qE "$pattern" <<<"$changed_lines"; then
+    changed_keybind_files+=("$file")
   fi
-done <<<"$staged"
+done <<<"$changed_files"
 
-if [ "${#changed[@]}" -gt 0 ]; then
+if [ "${#changed_keybind_files[@]}" -gt 0 ]; then
   echo "ERROR: キーバインド定義を変更していますが $CHEATSHEET が更新されていません:" >&2
-  printf '  %s\n' "${changed[@]}" >&2
+  printf '  %s\n' "${changed_keybind_files[@]}" >&2
   echo "$CHEATSHEET を更新して stage してください。キーバインドに関係しない変更なら SKIP=cheatsheet-sync git commit ... で通せます (CI では PR に skip-cheatsheet-sync ラベルを付ける)" >&2
   exit 1
 fi

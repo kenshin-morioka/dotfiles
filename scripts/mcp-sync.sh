@@ -17,7 +17,7 @@ esac
 
 root="${MISE_PROJECT_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 src="$root/agents/mcp/servers.json"
-rerun="mise -C $(printf %q "$root") run mcp-sync"
+rerun_command="mise -C $(printf %q "$root") run mcp-sync"
 if [ ! -f "$src" ]; then
   echo "⏭️  $src がないため MCP の同期をスキップします (submodule 未取得なら git submodule update --init)"
   exit 0
@@ -26,7 +26,7 @@ fi
 echo "🔌 MCP サーバーを同期中...$([ "$dry_run" = false ] || echo ' (dry-run)')"
 servers=$(jq --arg home "$HOME" '.mcpServers | if type == "object" then . else error("mcpServers がありません") end | walk(if type == "string" then gsub("\\$HOME(?![A-Za-z0-9_])"; $home) else . end)' "$src")
 # CLI が補う既定値 (null・空配列・空オブジェクト) の有無を差分扱いしないよう、空の値を除いて比較する
-strip='with_entries(select(.value != null and .value != [] and .value != {}))'
+drop_empty_fields_filter='with_entries(select(.value != null and .value != [] and .value != {}))'
 failed=0
 
 sync_claude() {
@@ -34,27 +34,27 @@ sync_claude() {
     echo "  ⏭️  claude コマンドがないため Claude Code をスキップします"
     return
   fi
-  local cfg="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json" registered='{}' name def old current desired action changed=0
-  if [ -f "$cfg" ] && ! registered=$(jq '.mcpServers // {}' "$cfg"); then
-    echo "  ❌ claude: $cfg を読めないため Claude Code をスキップします"
+  local config_file="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json" registered='{}' name source_definition registered_definition current desired action changed=0
+  if [ -f "$config_file" ] && ! registered=$(jq '.mcpServers // {}' "$config_file"); then
+    echo "  ❌ claude: $config_file を読めないため Claude Code をスキップします"
     failed=1
     return
   fi
   # 空ファイルだと jq は何も出力しないため、空の定義として扱う
   [ -n "$registered" ] || registered='{}'
-  local norm="({type: \"stdio\"} + .) | $strip"
+  local normalize_definition_filter="({type: \"stdio\"} + .) | $drop_empty_fields_filter"
   while IFS= read -r name <&3; do
-    def=$(jq -c --arg n "$name" '.[$n]' <<<"$servers")
-    old=$(jq -c --arg n "$name" '.[$n] // empty' <<<"$registered")
-    desired=$(jq -cS "$norm" <<<"$def")
+    source_definition=$(jq -c --arg n "$name" '.[$n]' <<<"$servers")
+    registered_definition=$(jq -c --arg n "$name" '.[$n] // empty' <<<"$registered")
+    desired=$(jq -cS "$normalize_definition_filter" <<<"$source_definition")
     current=""
-    [ -z "$old" ] || current=$(jq -cS "$norm" <<<"$old")
-    action=$(plan "$current" "$desired")
+    [ -z "$registered_definition" ] || current=$(jq -cS "$normalize_definition_filter" <<<"$registered_definition")
+    action=$(decide_sync_action "$current" "$desired")
     [ "$action" != 変更なし ] || continue
     changed=1
-    echo "  claude: $action $name$(diff_note "$current" "$desired")"
+    echo "  claude: $action $name$(format_changed_fields "$current" "$desired")"
     if [ "$action" = 更新 ] && [ "$(jq -r .type <<<"$current")" != stdio ]; then
-      echo "    ⚠️  登録し直すと OAuth トークンが消えるため更新しません。反映するには claude mcp remove -s user $name && $rerun を実行し、/mcp で再ログインしてください"
+      echo "    ⚠️  登録し直すと OAuth トークンが消えるため更新しません。反映するには claude mcp remove -s user $name && $rerun_command を実行し、/mcp で再ログインしてください"
       continue
     fi
     [ "$dry_run" = false ] || continue
@@ -64,23 +64,23 @@ sync_claude() {
       failed=1
       continue
     fi
-    if ! claude mcp add-json -s user "$name" "$def"; then
+    if ! claude mcp add-json -s user "$name" "$source_definition"; then
       failed=1
       if [ "$action" = 追加 ]; then
         echo "  ❌ claude: $name の登録に失敗しました"
-      elif claude mcp add-json -s user "$name" "$old" >/dev/null; then
+      elif claude mcp add-json -s user "$name" "$registered_definition" >/dev/null; then
         echo "  ❌ claude: $name の更新に失敗したため、元の定義に戻しました"
       else
-        echo "  ❌ claude: $name の更新に失敗し、元の定義にも戻せませんでした (削除された状態です)。正本を直して $rerun を実行してください"
+        echo "  ❌ claude: $name の更新に失敗し、元の定義にも戻せませんでした (削除された状態です)。正本を直して $rerun_command を実行してください"
       fi
       continue
     fi
-    current=$(jq -cS --arg n "$name" ".mcpServers[\$n] // {} | $norm" "$cfg") || current=""
+    current=$(jq -cS --arg n "$name" ".mcpServers[\$n] // {} | $normalize_definition_filter" "$config_file") || current=""
     [ "$current" = "$desired" ] ||
-      echo "    ⚠️  登録内容が正本と一致しません$(diff_note "$current" "$desired")。Claude Code が保存しない項目なら正本から外してください"
+      echo "    ⚠️  登録内容が正本と一致しません$(format_changed_fields "$current" "$desired")。Claude Code が保存しない項目なら正本から外してください"
   done 3< <(jq -r 'keys[]' <<<"$servers")
   [ "$changed" -eq 1 ] || echo "  ✅ claude: 変更なし"
-  report_extra claude "$(jq -c 'keys' <<<"$registered")"
+  report_unmanaged_servers claude "$(jq -c 'keys' <<<"$registered")"
 }
 
 sync_codex() {
@@ -88,38 +88,38 @@ sync_codex() {
     echo "  ⏭️  codex コマンドがないため Codex をスキップします"
     return
   fi
-  local out registered name def unsupported current desired action changed=0 args arg answer
+  local out registered name source_definition unsupported_fields current desired action changed=0 args arg answer
   if ! out=$(codex mcp list --json) || ! registered=$(jq 'map({(.name): .transport}) | add // {}' <<<"$out"); then
     echo "  ❌ codex: 登録済みのサーバーを取得できないため Codex をスキップします"
     failed=1
     return
   fi
   while IFS= read -r name <&3; do
-    def=$(jq -c --arg n "$name" '.[$n]' <<<"$servers")
-    unsupported=$(cli_unsupported "$def")
-    if [ -n "$unsupported" ]; then
+    source_definition=$(jq -c --arg n "$name" '.[$n]' <<<"$servers")
+    unsupported_fields=$(list_unsupported_fields "$source_definition")
+    if [ -n "$unsupported_fields" ]; then
       changed=1
-      echo "  ⚠️  codex: $name は Codex に反映できない項目 ($unsupported) を含むためスキップします"
+      echo "  ⚠️  codex: $name は Codex に反映できない項目 ($unsupported_fields) を含むためスキップします"
       continue
     fi
-    desired=$(jq -cS "if .type == \"http\" then {type: \"streamable_http\", url} else {type: \"stdio\", command, args, env} end | $strip" <<<"$def")
+    desired=$(jq -cS "if .type == \"http\" then {type: \"streamable_http\", url} else {type: \"stdio\", command, args, env} end | $drop_empty_fields_filter" <<<"$source_definition")
     # codex mcp add で書く項目だけを比べる (手動で足した cwd・env_vars 等は差分にしない)
-    current=$(jq -cS --arg n "$name" ".[\$n] // empty | if .type == \"streamable_http\" then {type, url} else {type, command, args, env} end | $strip" <<<"$registered")
-    action=$(plan "$current" "$desired")
+    current=$(jq -cS --arg n "$name" ".[\$n] // empty | if .type == \"streamable_http\" then {type, url} else {type, command, args, env} end | $drop_empty_fields_filter" <<<"$registered")
+    action=$(decide_sync_action "$current" "$desired")
     [ "$action" != 変更なし ] || continue
     changed=1
-    echo "  codex: $action $name$(diff_note "$current" "$desired")"
+    echo "  codex: $action $name$(format_changed_fields "$current" "$desired")"
     if [ "$action" = 更新 ]; then
-      echo "    ⚠️  登録し直すと手動の設定 (enabled_tools 等) が消えるため更新しません。config.toml の [mcp_servers.$name] を直すか、手動の設定がなければ codex mcp remove $name && $rerun を実行してください"
+      echo "    ⚠️  登録し直すと手動の設定 (enabled_tools 等) が消えるため更新しません。config.toml の [mcp_servers.$name] を直すか、手動の設定がなければ codex mcp remove $name && $rerun_command を実行してください"
       continue
     fi
     [ "$dry_run" = false ] || continue
     # OAuth 対応の HTTP サーバーは登録後にそのままブラウザでのログインが始まるため、確認してから登録する
-    if jq -e '.type == "http"' <<<"$def" >/dev/null; then
+    if jq -e '.type == "http"' <<<"$source_definition" >/dev/null; then
       answer=""
       [ -t 0 ] && { read -r -p "    ブラウザでの OAuth ログインが始まることがあります。登録しますか? [y/N] " answer || true; }
       if [[ ! "$answer" =~ ^[yY]$ ]]; then
-        echo "    ⏭️  登録をスキップしました (対話端末で $rerun を実行すると登録できます)"
+        echo "    ⏭️  登録をスキップしました (対話端末で $rerun_command を実行すると登録できます)"
         continue
       fi
     fi
@@ -128,14 +128,14 @@ sync_codex() {
       args+=("$arg")
     done < <(jq -r --arg n "$name" '
       if .type == "http" then $n, "--url", .url
-      else $n, ((.env // {}) | to_entries[] | "--env", "\(.key)=\(.value)"), "--", .command, (.args // [])[] end' <<<"$def")
+      else $n, ((.env // {}) | to_entries[] | "--env", "\(.key)=\(.value)"), "--", .command, (.args // [])[] end' <<<"$source_definition")
     if ! codex mcp add "${args[@]}"; then
       echo "  ❌ codex: $name の登録に失敗しました (OAuth のログインだけ失敗した場合は codex mcp login $name で再ログイン)"
       failed=1
     fi
   done 3< <(jq -r 'keys[]' <<<"$servers")
   [ "$changed" -eq 1 ] || echo "  ✅ codex: 変更なし"
-  report_extra codex "$(jq -c 'keys' <<<"$registered")"
+  report_unmanaged_servers codex "$(jq -c 'keys' <<<"$registered")"
 }
 
 sync_agy() {
@@ -143,32 +143,32 @@ sync_agy() {
     echo "  ⏭️  agy コマンドがないため Antigravity CLI をスキップします"
     return
   fi
-  local cfg="$HOME/.gemini/config/mcp_config.json" registered='{}' name def unsupported current desired action changed=0 args arg
-  if [ -f "$cfg" ] && ! registered=$(jq '.mcpServers // {}' "$cfg"); then
-    echo "  ❌ agy: $cfg を読めないため Antigravity CLI をスキップします"
+  local config_file="$HOME/.gemini/config/mcp_config.json" registered='{}' name source_definition unsupported_fields current desired action changed=0 args arg
+  if [ -f "$config_file" ] && ! registered=$(jq '.mcpServers // {}' "$config_file"); then
+    echo "  ❌ agy: $config_file を読めないため Antigravity CLI をスキップします"
     failed=1
     return
   fi
   # agy が最初に作る空ファイルだと jq は何も出力しないため、空の定義として扱う
   [ -n "$registered" ] || registered='{}'
   while IFS= read -r name <&3; do
-    def=$(jq -c --arg n "$name" '.[$n]' <<<"$servers")
-    unsupported=$(cli_unsupported "$def")
-    if [ -n "$unsupported" ]; then
+    source_definition=$(jq -c --arg n "$name" '.[$n]' <<<"$servers")
+    unsupported_fields=$(list_unsupported_fields "$source_definition")
+    if [ -n "$unsupported_fields" ]; then
       changed=1
-      echo "  ⚠️  agy: $name は Antigravity CLI に反映できない項目 ($unsupported) を含むためスキップします"
+      echo "  ⚠️  agy: $name は Antigravity CLI に反映できない項目 ($unsupported_fields) を含むためスキップします"
       continue
     fi
     # agy は HTTP サーバーの URL を serverUrl に保存する (url も別名として読む)
-    desired=$(jq -cS "if .type == \"http\" then {serverUrl: .url} else {command, args, env} end | $strip" <<<"$def")
+    desired=$(jq -cS "if .type == \"http\" then {serverUrl: .url} else {command, args, env} end | $drop_empty_fields_filter" <<<"$source_definition")
     # agy mcp add で書く項目だけを比べる (手動で足した enabledTools・disabled 等は差分にしない)
-    current=$(jq -cS --arg n "$name" ".[\$n] // empty | if .serverUrl // .url then {serverUrl: (.serverUrl // .url)} else {command, args, env} end | $strip" <<<"$registered")
-    action=$(plan "$current" "$desired")
+    current=$(jq -cS --arg n "$name" ".[\$n] // empty | if .serverUrl // .url then {serverUrl: (.serverUrl // .url)} else {command, args, env} end | $drop_empty_fields_filter" <<<"$registered")
+    action=$(decide_sync_action "$current" "$desired")
     [ "$action" != 変更なし ] || continue
     changed=1
-    echo "  agy: $action $name$(diff_note "$current" "$desired")"
+    echo "  agy: $action $name$(format_changed_fields "$current" "$desired")"
     if [ "$action" = 更新 ]; then
-      echo "    ⚠️  登録し直すと手動の設定 (enabledTools 等) が消えるため更新しません。$cfg の mcpServers.$name を直すか、手動の設定がなければ agy mcp remove $name && $rerun を実行してください"
+      echo "    ⚠️  登録し直すと手動の設定 (enabledTools 等) が消えるため更新しません。$config_file の mcpServers.$name を直すか、手動の設定がなければ agy mcp remove $name && $rerun_command を実行してください"
       continue
     fi
     [ "$dry_run" = false ] || continue
@@ -178,30 +178,30 @@ sync_agy() {
       args+=("$arg")
     done < <(jq -r --arg n "$name" '
       if .type == "http" then "--type", "http", $n, .url
-      else ((.env // {}) | to_entries[] | "--env", "\(.key)=\(.value)"), $n, "--", .command, (.args // [])[] end' <<<"$def")
+      else ((.env // {}) | to_entries[] | "--env", "\(.key)=\(.value)"), $n, "--", .command, (.args // [])[] end' <<<"$source_definition")
     if ! agy mcp add "${args[@]}"; then
       echo "  ❌ agy: $name の登録に失敗しました"
       failed=1
     fi
   done 3< <(jq -r 'keys[]' <<<"$servers")
   [ "$changed" -eq 1 ] || echo "  ✅ agy: 変更なし"
-  report_extra agy "$(jq -c 'keys' <<<"$registered")"
+  report_unmanaged_servers agy "$(jq -c 'keys' <<<"$registered")"
 }
 
 # 各 CLI で指定できるのは stdio の command・args・env と HTTP の url で、改行を含まない文字列だけ
-cli_unsupported() {
+list_unsupported_fields() {
   jq -r '
-    def str: type == "string" and (test("\n") | not);
+    def is_single_line_string: type == "string" and (test("\n") | not);
     (if .type == "http" then keys - ["type", "url"]
     elif (.type // "stdio") == "stdio" then keys - ["type", "command", "args", "env"]
     else ["type=\(.type)"] end)
-    + (if ((if .type == "http" then .url else .command end) | str and length > 0)
-        and (.args // [] | type == "array" and all(str)) and (.env // {} | type == "object" and all(str))
+    + (if ((if .type == "http" then .url else .command end) | is_single_line_string and length > 0)
+        and (.args // [] | type == "array" and all(is_single_line_string)) and (.env // {} | type == "object" and all(is_single_line_string))
       then [] else ["必須項目がない、文字列以外の値、または改行を含む値"] end)
     | join(", ")' <<<"$1"
 }
 
-plan() {
+decide_sync_action() {
   local current="$1" desired="$2"
   if [ -z "$current" ]; then
     echo 追加
@@ -212,15 +212,15 @@ plan() {
   fi
 }
 
-diff_note() {
+format_changed_fields() {
   [ -n "$1" ] || return 0
   jq -rn --argjson a "$1" --argjson b "$2" '[$a + $b | keys[] | select($a[.] != $b[.])] | " (差分: \(join(", ")))"'
 }
 
-report_extra() {
-  local tool="$1" names="$2" extra
-  extra=$(jq -rn --argjson src "$servers" --argjson names "$names" '$names - ($src | keys) | join(", ")')
-  [ -z "$extra" ] || echo "  ℹ️  $tool: 正本にないサーバー (削除しません): $extra"
+report_unmanaged_servers() {
+  local tool="$1" names="$2" unmanaged_servers
+  unmanaged_servers=$(jq -rn --argjson src "$servers" --argjson names "$names" '$names - ($src | keys) | join(", ")')
+  [ -z "$unmanaged_servers" ] || echo "  ℹ️  $tool: 正本にないサーバー (削除しません): $unmanaged_servers"
 }
 
 sync_claude

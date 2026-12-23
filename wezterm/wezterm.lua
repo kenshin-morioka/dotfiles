@@ -7,7 +7,7 @@ if config_dir then
 	package.path = config_dir .. "/?.lua;" .. config_dir .. "/?/init.lua;" .. package.path
 end
 
-local format = require("format")
+local title = require("title")
 local config = wezterm.config_builder()
 
 config.max_fps = 120
@@ -63,7 +63,7 @@ wezterm.on("format-tab-title", function(tab, _tabs, _panes, _config, _hover, max
 	end
 
 	local edge_foreground = background
-	local title = "   " .. wezterm.truncate_right(format.tab_label(tab.active_pane), max_width - 1) .. "   "
+	local tab_text = "   " .. wezterm.truncate_right(title.tab_title(tab.active_pane), max_width - 1) .. "   "
 
 	return {
 		{ Background = { Color = edge_background } },
@@ -71,7 +71,7 @@ wezterm.on("format-tab-title", function(tab, _tabs, _panes, _config, _hover, max
 		{ Text = SOLID_LEFT_ARROW },
 		{ Background = { Color = background } },
 		{ Foreground = { Color = foreground } },
-		{ Text = title },
+		{ Text = tab_text },
 		{ Background = { Color = edge_background } },
 		{ Foreground = { Color = edge_foreground } },
 		{ Text = SOLID_RIGHT_ARROW },

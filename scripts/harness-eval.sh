@@ -15,13 +15,13 @@ esac
 model=${HARNESS_EVAL_MODEL:-}
 extra_args=${HARNESS_EVAL_ARGS:-}
 
-outdir="$(cd "$(dirname "$0")" && pwd)/harness-eval"
-mkdir -p "$outdir"
-out="$outdir/$label-$(date +%Y%m%d%H%M%S).csv"
-echo "label,task,pass,input_tokens,cache_creation,cache_read,output_tokens,cost_usd,duration_ms" > "$out"
+results_dir="$(cd "$(dirname "$0")" && pwd)/harness-eval"
+mkdir -p "$results_dir"
+result_csv="$results_dir/$label-$(date +%Y%m%d%H%M%S).csv"
+echo "label,task,pass,input_tokens,cache_creation,cache_read,output_tokens,cost_usd,duration_ms" > "$result_csv"
 
-pass_n=0
-total_n=0
+passed_count=0
+total_count=0
 while IFS=$'\t' read -r id prompt expect; do
   [[ -z "$id" || "$id" == \#* ]] && continue
   # expect が空だと grep -E "" が常にマッチして全タスク合格になるため、不備のある行は止める
@@ -29,13 +29,13 @@ while IFS=$'\t' read -r id prompt expect; do
     echo "error: タスク '$id' に prompt または expect がありません" >&2
     exit 1
   fi
-  total_n=$((total_n + 1))
+  total_count=$((total_count + 1))
 
   # shellcheck disable=SC2086  # extra_args は意図的に単語分割する
   # </dev/null: claude -p / codex exec が while ループの stdin (tasks.tsv) を読んでしまうのを防ぐ
   # codex exec --json は JSONL なので、最後の agent_message と turn.completed の usage を claude -p と同じ形に揃える
   if [ "$tool" = "codex" ]; then
-    json=$(codex exec --json --skip-git-repo-check ${model:+--model "$model"} $extra_args "$prompt" 2>/dev/null </dev/null \
+    response_json=$(codex exec --json --skip-git-repo-check ${model:+--model "$model"} $extra_args "$prompt" 2>/dev/null </dev/null \
       | jq -s '{
           is_error: (map(select(.type == "turn.failed")) | length > 0),
           result: ((map(select(.type == "item.completed" and .item.type == "agent_message")) | last | .item.text) // ""),
@@ -47,20 +47,20 @@ while IFS=$'\t' read -r id prompt expect; do
           total_cost_usd: 0, duration_ms: 0
         }' 2>/dev/null || echo "{}")
   else
-    json=$(claude -p "$prompt" --output-format json ${model:+--model "$model"} $extra_args 2>/dev/null </dev/null || echo "{}")
+    response_json=$(claude -p "$prompt" --output-format json ${model:+--model "$model"} $extra_args 2>/dev/null </dev/null || echo "{}")
   fi
-  result=$(echo "$json" | jq -r '.result // ""')
+  result=$(echo "$response_json" | jq -r '.result // ""')
 
   pass=0
   # jq の // は false も既定値に倒すため、== で判定する
-  if [ "$(echo "$json" | jq -r 'if .is_error == false then "ok" else "ng" end')" = "ok" ] && grep -qE "$expect" <<<"$result"; then
+  if [ "$(echo "$response_json" | jq -r 'if .is_error == false then "ok" else "ng" end')" = "ok" ] && grep -qE "$expect" <<<"$result"; then
     pass=1
-    pass_n=$((pass_n + 1))
+    passed_count=$((passed_count + 1))
   fi
 
-  echo "$json" | jq -r --arg l "$label" --arg t "$id" --arg p "$pass" \
-    '[$l, $t, $p, (.usage.input_tokens // 0), (.usage.cache_creation_input_tokens // 0), (.usage.cache_read_input_tokens // 0), (.usage.output_tokens // 0), (.total_cost_usd // 0), (.duration_ms // 0)] | @csv' >> "$out"
-  echo "[$id] pass=$pass loaded=$(echo "$json" | jq -r '((.usage.input_tokens // 0) + (.usage.cache_creation_input_tokens // 0) + (.usage.cache_read_input_tokens // 0))') cost=$(echo "$json" | jq -r '.total_cost_usd // 0')"
+  echo "$response_json" | jq -r --arg l "$label" --arg t "$id" --arg p "$pass" \
+    '[$l, $t, $p, (.usage.input_tokens // 0), (.usage.cache_creation_input_tokens // 0), (.usage.cache_read_input_tokens // 0), (.usage.output_tokens // 0), (.total_cost_usd // 0), (.duration_ms // 0)] | @csv' >> "$result_csv"
+  echo "[$id] pass=$pass loaded=$(echo "$response_json" | jq -r '((.usage.input_tokens // 0) + (.usage.cache_creation_input_tokens // 0) + (.usage.cache_read_input_tokens // 0))') cost=$(echo "$response_json" | jq -r '.total_cost_usd // 0')"
 done < "$tasks"
 
-echo "== $label: $pass_n/$total_n passed, 合計 cost $(tail -n +2 "$out" | awk -F, '{s += $8} END {printf "%.4f", s}') USD -> $out"
+echo "== $label: $passed_count/$total_count passed, 合計 cost $(tail -n +2 "$result_csv" | awk -F, '{s += $8} END {printf "%.4f", s}') USD -> $result_csv"

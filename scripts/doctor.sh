@@ -17,7 +17,7 @@ unmanaged=0
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-is_known() {
+is_known_exception() {
   local rel="$1" e
   for e in "${known_exceptions[@]}"; do
     [ "$e" = "$rel" ] && return 0
@@ -25,12 +25,12 @@ is_known() {
   return 1
 }
 
-report() {
+report_problem() {
   echo "  NG: $*"
   problems=$((problems + 1))
 }
 
-info() {
+report_unmanaged() {
   echo "  管理外: $*"
   unmanaged=$((unmanaged + 1))
 }
@@ -40,20 +40,20 @@ check_link() {
   if [ -L "$dst" ]; then
     local actual
     actual="$(readlink "$dst")"
-    [ "$actual" = "$src" ] || [ "$dst" -ef "$src" ] || report "$dst は別の場所を指しています ($actual、期待: $src)"
+    [ "$actual" = "$src" ] || [ "$dst" -ef "$src" ] || report_problem "$dst は別の場所を指しています ($actual、期待: $src)"
   elif [ -e "$dst" ]; then
-    report "$dst は実ファイル/実ディレクトリです (リンクではありません)"
+    report_problem "$dst は実ファイル/実ディレクトリです (リンクではありません)"
   else
-    report "$dst のリンクがありません (期待: $src)"
+    report_problem "$dst のリンクがありません (期待: $src)"
   fi
 }
 
 # link は `"$src_dir"/*` でリンクするため、管理対象の側は隠しファイルを含めない
-list_names() {
+list_entry_names() {
   local dir="$1" p
-  local pats=("$dir"/*)
-  [ "${2:-}" = all ] && pats+=("$dir"/.[!.]* "$dir"/..?*)
-  for p in "${pats[@]}"; do
+  local patterns=("$dir"/*)
+  [ "${2:-}" = all ] && patterns+=("$dir"/.[!.]* "$dir"/..?*)
+  for p in "${patterns[@]}"; do
     { [ -e "$p" ] || [ -L "$p" ]; } || continue
     echo "${p##*/}"
   done
@@ -102,14 +102,14 @@ echo "[2] ワイルドカード行のリンク先にある管理外のエント�
 before=$unmanaged
 while IFS=$'\t' read -r src_dir dst_dir rel_dir; do
   [ -d "$dst_dir" ] || continue
-  list_names "$src_dir" | sort >"$tmp/managed"
-  list_names "$dst_dir" all | sort >"$tmp/present"
+  list_entry_names "$src_dir" | sort >"$tmp/managed"
+  list_entry_names "$dst_dir" all | sort >"$tmp/present"
   while IFS= read -r name; do
-    is_known "$rel_dir/$name" && continue
+    is_known_exception "$rel_dir/$name" && continue
     if [ -L "$dst_dir/$name" ]; then
-      info "$dst_dir/$name (リンク -> $(readlink "$dst_dir/$name"))"
+      report_unmanaged "$dst_dir/$name (リンク -> $(readlink "$dst_dir/$name"))"
     else
-      info "$dst_dir/$name"
+      report_unmanaged "$dst_dir/$name"
     fi
   done < <(comm -13 "$tmp/managed" "$tmp/present")
 done <"$groups_file"

@@ -1,15 +1,15 @@
 -- lualine.nvim: ステータスラインを表示する
 local colors = {
-  active     = '#353B49',
-  mypink     = '#FFB2CC',
+  dark_gray  = '#353B49',
+  pink       = '#FFB2CC',
   light_gray = '#6C7A96',
   fg         = '#C8D0E0',
   orange     = '#D08F70',
 }
 
-local switch_color = {
-  active = { fg = colors.active, bg = colors.mypink },
-  inactive = { fg = colors.active, bg = colors.light_gray },
+local tab_colors = {
+  active = { fg = colors.dark_gray, bg = colors.pink },
+  inactive = { fg = colors.dark_gray, bg = colors.light_gray },
 }
 
 local function diff_source()
@@ -68,7 +68,7 @@ require('lualine').setup {
     lualine_a = {
       {
         'buffers',
-        buffers_color = switch_color,
+        buffers_color = tab_colors,
         symbols = { modified = '_󰷥', alternate_file = ' ', directory = ' ' },
       },
     },
@@ -81,7 +81,7 @@ require('lualine').setup {
       { 'b:gitsigns_head', icon = { '', color = { fg = colors.orange } }, color = { fg = colors.fg } },
     },
     lualine_z = {
-      { 'tabs', tabs_color = switch_color },
+      { 'tabs', tabs_color = tab_colors },
     },
   },
 }
