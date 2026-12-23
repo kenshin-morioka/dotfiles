@@ -1,10 +1,3 @@
--- Finder からダブルクリック (もしくはドラッグ&ドロップ) で渡されたファイルを
--- WezTerm の新規ウィンドウで Neovim を起動して開くランチャー .app のソース。
---
--- ビルド方法: dotfiles ルートで `make macos-app`
--- 設定方法: Finder で対象ファイルを右クリック → 情報を見る →
---           「このアプリケーションで開く」を OpenInNeovim にして「すべてを変更」
-
 property weztermBin : "/Applications/WezTerm.app/Contents/MacOS/wezterm"
 property nvimBin : "/opt/homebrew/bin/nvim"
 
@@ -16,8 +9,7 @@ on launchNeovim(cwdPath, fileArgs)
 	do shell script "/bin/zsh -lc " & quoted form of inner
 end launchNeovim
 
--- 各ファイルを「親ディレクトリを cwd にした別ウィンドウ」で開く。
--- NeoTree がファイルのある階層からツリー展開されるようにするため。
+-- NeoTree がファイルのある階層からツリー展開されるよう、親ディレクトリを cwd にする。
 on open theFiles
 	repeat with aFile in theFiles
 		set filePath to POSIX path of aFile

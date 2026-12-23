@@ -1,6 +1,5 @@
 local wezterm = require("wezterm")
 
--- left status
 local DEFAULT_FG = { Color = "#9a9eab" }
 local DEFAULT_BG = { Color = "#333333" }
 
@@ -34,7 +33,6 @@ local function LeftUpdate(window, _pane)
 	window:set_left_status(wezterm.format(elems))
 end
 
--- right status
 local HEADER_HOST = { Foreground = { Color = "#75b1a9" }, Text = "" }
 local HEADER_CWD = { Foreground = { Color = "#92aac7" }, Text = "" }
 local HEADER_DATE = { Foreground = { Color = "#ffccac" }, Text = "󱪺" }

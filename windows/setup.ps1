@@ -1,10 +1,5 @@
-﻿# Windows ホスト側のセットアップ。WSL2 (Ubuntu) の中のセットアップは WSL 内で `mise run setup` を実行する (docs/WINDOWS.md)。
-# 管理者権限は不要。冪等なので再実行してよい。
-#
-# 実行例 (PowerShell): powershell -ExecutionPolicy Bypass -File \\wsl.localhost\Ubuntu\home\<user>\src\github.com\kenshin-morioka\dotfiles\windows\setup.ps1
-param(
+﻿param(
     [string]$Distro = "Ubuntu",
-    # WSL 内の dotfiles の場所 ($HOME からの相対パス。ghq の root は ~/src)
     [string]$RepoPath = "src/github.com/kenshin-morioka/dotfiles"
 )
 
@@ -46,7 +41,6 @@ if (-not (Test-Path $configPath)) {
     Write-Warning "WezTerm の設定が見つかりません: $configPath (WSL 内で dotfiles を clone してから再実行してください)"
 }
 [Environment]::SetEnvironmentVariable("WEZTERM_CONFIG_FILE", $configPath, "User")
-# wezterm.lua が WSL ドメインの起動先に使う
 [Environment]::SetEnvironmentVariable("WEZTERM_WSL_DISTRO", $Distro, "User")
 Write-Host "✅ WEZTERM_CONFIG_FILE を設定しました: $configPath"
 Write-Host "   WezTerm は起動し直すと反映されます"

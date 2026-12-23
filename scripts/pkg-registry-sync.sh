@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# パッケージマネージャ (npm / pnpm / bun / uv / pip) のレジストリ設定・認証トークン・クールダウン設定を
-# 雛形 (pkg-registry/*.tmpl) から op inject で実ファイルに生成する。
-# - トークンの正本は 1Password (op://Personal/flatt-registry/credential)
-# - 生成ファイルには平文トークンが入るため、権限 600 で一時ファイルに書いてから置き換える
-# - 差分の中身は表示しない (トークンの露出防止)
-# 使い方: pkg-registry-sync.sh [--dry-run]  (--dry-run は変更有無だけを表示して書き換えない)
+# トークンの露出防止のため、差分の中身は表示しない
 set -euo pipefail
 
 dry_run=false
@@ -55,7 +50,6 @@ else
   pip_conf="$xdg_config/pip/pip.conf"
 fi
 
-# 雛形 (pkg-registry/ からの相対パス) と出力先の対応
 entries=(
   "npmrc.tmpl:$HOME/.npmrc"
   "pnpm-rc.tmpl:$pnpm_rc"
@@ -64,7 +58,6 @@ entries=(
   "pip.conf.tmpl:$pip_conf"
 )
 
-# 一時ファイルはすべて 077 下で作って終了時に必ず削除する
 umask 077
 tmp_dir=$(mktemp -d)
 staged=""
@@ -84,7 +77,6 @@ for entry in "${entries[@]}"; do
   fi
   printf '%s%s\n' "$marker" "$tmpl" >>"$bundle_in"
   cat "$src" >>"$bundle_in"
-  # 末尾改行が無い雛形でも次のマーカーが行頭に来るよう補う
   [ -z "$(tail -c 1 "$src")" ] || printf '\n' >>"$bundle_in"
 done
 
@@ -93,7 +85,6 @@ if ! op inject --account "$op_account" -i "$bundle_in" >"$bundle_out"; then
   exit 1
 fi
 
-# 結合した出力を各雛形ファイルへ戻す
 awk -v marker="$marker" -v outdir="$tmp_dir" '
   index($0, marker) == 1 {
     if (out != "") close(out)
@@ -117,7 +108,6 @@ for entry in "${entries[@]}"; do
   chmod 600 "$rendered"
 
   if [ -f "$dst" ] && [ ! -L "$dst" ] && cmp -s "$rendered" "$dst"; then
-    # 内容が同じでも権限が 600 でなければ締め直す
     if [ "$platform" = macos ]; then
       mode=$(stat -f '%Lp' "$dst")
     else

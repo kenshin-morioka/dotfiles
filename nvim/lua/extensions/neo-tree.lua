@@ -38,7 +38,6 @@ require("neo-tree").setup({
       ["<C-t>"] = "open_in_wezterm",
       -- <C-h> は smart-splits (左ペイン移動) と衝突するため neo-tree 既定の H を使う
       ["H"] = "toggle_hidden",
-      -- <bs>(Mac の delete キー)で上の階層へルートが移動するのを無効化
       ["<bs>"] = "none",
     },
   },
@@ -71,11 +70,9 @@ require("neo-tree").setup({
   },
 })
 
--- :q で neo-tree だけが残る問題を解決
 vim.api.nvim_create_autocmd("QuitPre", {
   callback = function()
-    -- neo-tree 上で :q した場合はエディタ全体を終了する
-    -- (autocmd 内の :qall は QuitPre を再帰的に発火しない)
+    -- autocmd 内の :qall は QuitPre を再帰的に発火しない
     if vim.bo.filetype == "neo-tree" then
       vim.cmd("qall")
       return
@@ -100,7 +97,6 @@ vim.api.nvim_create_autocmd("QuitPre", {
   end
 })
 
--- FocusGainedでgit状態を更新（neo-treeが表示されている場合のみ）
 vim.api.nvim_create_autocmd({ "FocusGained", "TermClose", "TermLeave" }, {
   pattern = "*",
   callback = function()

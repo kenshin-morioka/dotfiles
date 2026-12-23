@@ -1,19 +1,10 @@
-# pre-commit の全フックと、全リポジトリ共通ゲート (git/hooks/) の bats テストを CI で実行する
-# ローカルフック (language: system) は実バイナリに依存するため、事前にインストールする
-# - pre-commit / typos: pipx (PyPI に公式 wheel あり)
-# - selene: GitHub Releases のバイナリを取得し、チェックサムを検証して入れる (brew install より速い)
-# - jsonlint / markdownlint / bats: npm
-# - shellcheck: selene と同様に GitHub Releases のバイナリを取得し、チェックサムを検証して入れる
-#   (ランナー同梱の版はイメージ更新で変わるため使わない)
-# ツールの版は env で固定している。上げるときは手動で env を書き換える
-# (selene / shellcheck は *_SHA256 も更新する: 公式リリースの digest か `shasum -a 256` で取得)
+# ランナー同梱の shellcheck はイメージ更新で版が変わるため使わない
 name: pre-commit
 
 on:
   push:
     branches: [main]
   pull_request:
-    # skip-cheatsheet-sync ラベルの付け外しでも実行し直す
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
 concurrency:
@@ -81,13 +72,12 @@ jobs:
       - name: Run pre-commit on all files
         run: pre-commit run --all-files --show-diff-on-failure
 
-      # 実物の pre-commit を使うテストは、直前の手順で用意された pre-commit の環境 (~/.cache/pre-commit) を使う
       - name: Run gate-dispatch tests
         run: bats tests/
 
       # --all-files では staged が無く cheatsheet-sync が常に通るため、PR では比較元との差分で検査する
       - name: Check cheatsheet sync against PR base
-        # キーバインドに関係しない変更は skip-cheatsheet-sync ラベルを付けて飛ばす (ローカルの SKIP=cheatsheet-sync は CI に引き継がれない)
+        # ローカルの SKIP=cheatsheet-sync は CI に引き継がれないため、ラベルで飛ばせるようにする
         if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'skip-cheatsheet-sync')
         env:
           BASE_REF: ${{ github.base_ref }}

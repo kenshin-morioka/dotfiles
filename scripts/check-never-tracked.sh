@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# 絶対に追跡してはいけないファイルが、.gitignore から外れていたり追跡されていたらエラーにする
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-# パスまたは glob パターン (`*` はディレクトリ区切りをまたがない)
 NEVER_TRACK=(
   claude.json
   'claude.json.tmp.*' # Claude Code がアトミック書き込みで作る一時ファイル

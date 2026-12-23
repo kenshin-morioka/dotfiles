@@ -21,7 +21,7 @@ local wo = { winblend = 20 }
 
 snacks.setup {
   picker = {
-    ui_select = false, -- vim.ui.select は標準のまま使う
+    ui_select = false,
     layout = { preset = 'telescope' },
     win = {
       input = {
@@ -38,7 +38,6 @@ snacks.setup {
   },
 }
 
--- 最近開いたファイル (開いているバッファを含む) と全ファイルをまとめ、使用頻度と新しさの順で並べる
 vim.keymap.set('n', '<leader>ff', function()
   snacks.picker.smart {
     -- 標準で入っている buffers は <C-x> をバッファ削除に割り当てるため外す
@@ -47,7 +46,7 @@ vim.keymap.set('n', '<leader>ff', function()
     hidden = true,
     ignored = true,
     exclude = exclude,
-    filter = { cwd = true }, -- 履歴を cwd 配下に限る
+    filter = { cwd = true },
   }
 end)
 vim.keymap.set('n', '<leader>fg', function()

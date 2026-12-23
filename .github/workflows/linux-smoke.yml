@@ -1,5 +1,3 @@
-# Ubuntu ランナーで Linux (WSL2 と同じ構成) の smoke test を行う
-# macOS 専用の設定が Linux に漏れていないこと (リンク・Brewfile・各設定ファイルの構文) を確認する
 name: linux-smoke
 
 on:
@@ -68,7 +66,6 @@ jobs:
             [ -e "$HOME/$dst" ] || { echo "NG: $dst のリンク先が存在しません"; exit 1; }
             echo "OK: $dst"
           done
-          # macOS 専用のリンクが作られていないこと
           for dst in .config/wezterm .config/flipper .config/github-copilot; do
             if [ -e "$HOME/$dst" ] || [ -L "$HOME/$dst" ]; then
               echo "NG: $dst は macOS 専用です"
@@ -81,7 +78,6 @@ jobs:
           set -euo pipefail
           mise run unlink
           [ ! -L "$HOME/.zshrc" ] || { echo "NG: unlink 後も .zshrc が残っています"; exit 1; }
-          # ワイルドカード行で同じ実体を指す相対リンクは削除され、別実体のリンクは残ること
           tmp=$(mktemp -d)
           trap 'rm -rf "$tmp"' EXIT
           mkdir -p "$tmp/repo/agents/skills/sample" "$tmp/repo/scripts" "$tmp/home/.claude/skills" "$tmp/other"
@@ -143,9 +139,8 @@ jobs:
           set -euo pipefail
           zsh -n zsh/.zshrc
           zsh -n zsh/.zshenv
-          # UseKeychain は IgnoreUnknown で無視され、Linux の OpenSSH でエラーにならない
           ssh -G -F ssh/config example.com > /dev/null
-          # tmux.conf の if-shell を含めて読み込めること (TPM 未導入の run は失敗しても無視する)
+          # TPM 未導入の run は失敗しても無視する
           tmux -L smoke -f tmux/tmux.conf start-server \; list-keys -T copy-mode-vi | grep -E ' y '
           tmux -L smoke kill-server || true
 

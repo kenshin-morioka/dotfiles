@@ -1,53 +1,21 @@
 #!/bin/bash -p
-# 全リポジトリ共通ゲート (core.hooksPath) のディスパッチャ。
-# ~/.config/git/hooks (git/hooks/ へのディレクトリのリンク) にある各 hook 名の symlink から呼ばれ、
-# $0 の名前で hook 種別を判定する。core.hooksPath は git/gate.gitconfig で設定する。
 # shebang の -p (privileged mode) で、BASH_ENV / ENV のファイルと、環境から渡された関数・SHELLOPTS を読ませない
 # (hook を即 0 で終わらせたり、git などを関数で差し替えたりさせないため)
-#
-# 役割:
-# - リポジトリ固有の hook (<git-common-dir>/hooks/<name>) へ連鎖する。core.hooksPath を設定すると
-#   git は .git/hooks を見なくなるため、この連鎖が無いと既存の pre-commit shim や
-#   relink (post-merge / post-checkout) が無言で止まってしまう
-# - pre-commit では共通チェック (git/pre-commit-global.yaml) を実行する
-# - 保護ブランチ (main / master と、refs/remotes/<リモート>/HEAD が指すブランチ。大文字小文字は区別しない) を守る。
-#   連鎖より前に判定し、止めるときはすぐ止める。判定に使う git コマンドの失敗や、想定外の入力でも止める
-#   - pre-commit / pre-merge-commit / pre-applypatch: 保護ブランチ上の commit・merge commit・git am を止める
-#     (リモートの HEAD は origin のものを使う)。unborn HEAD の最初の commit と detached HEAD は通す。
-#     リモートが 1 つも無いリポジトリも通す (守る対象はリモートの保護ブランチで、push は pre-push で判定するため。
-#     テストの一時リポジトリなどを止めないように)
-#   - pre-push: リモートに既にある保護ブランチの更新・削除と、fast-forward でない更新 (force push) を止める。
-#     タグは対象外。リモートにまだ無い保護ブランチへの最初の push は、名前の表記が完全に一致するときだけ通す
-#
-# 共通チェックの opt-out (いずれか。連鎖と、リポジトリ自身の pre-commit 設定の代行実行は続ける):
-# - 環境変数 GLOBAL_GATE_SKIP=1
-# - git config gate.skip true (リポジトリの local 設定)
-# - <git-common-dir>/GATE_DISABLED ファイルの存在 (worktree では本体の .git、submodule では .git/modules/<name>)
-#
-# 保護ブランチの判定は上記の opt-out では外れない (エージェントが環境変数 1 つでゲートを外せないようにするため)。
-# 利用者が意図して外すときは git commit --no-verify / git push --no-verify を使う。
-#
-# 共通チェックも保護も効かない条件 (git がこのゲートを呼ばない、またはゲートの設定を差し替えられるため):
+# このゲートでは防げない操作:
 # - リポジトリが自前の core.hooksPath を設定している (husky 等)
 # - ~/.config/git/gate.gitconfig へのリンクが無い (include が無視される)
 # - --no-verify (git commit -n を含む)、git -c core.hooksPath=... での実行
 # - git の設定を差し替える環境変数 (HOME、GIT_CONFIG_GLOBAL、GIT_CONFIG_COUNT / GIT_CONFIG_KEY_<n> /
-#   GIT_CONFIG_VALUE_<n>、GIT_CONFIG_PARAMETERS)。エージェントによる差し替えは、エージェント側の hook で止める
-#   (agents の PR #83)
+#   GIT_CONFIG_VALUE_<n>、GIT_CONFIG_PARAMETERS)。エージェントによる差し替えは、エージェント側の hook で止める (agents の PR #83)
 # - git send-pack (pre-push を通らない)
 # - GitHub 上の操作 (gh api での ref の更新、Web UI)
-# 保護の一部が効かない条件:
-# - commit を作る hook を通らない操作 (fast-forward の merge、cherry-pick、revert、rebase) は、保護ブランチ上でも
-#   その時点では止まらない (push の時点で止まる)
+# その時点では防げない操作:
+# - commit を作る hook を通らない操作 (fast-forward の merge、cherry-pick、revert、rebase) は push の時点で止まる
 # - URL を直接指定した push ではリモート名が無いため、main / master 以外の既定ブランチ (origin/HEAD の指すもの) は守らない
-#
-# 終了コードは各ステップの結果を集計し、1つでも失敗していれば非ゼロで終わる。
 
 hook_name=$(basename "$0")
 
-# 自身の実パスを解決し、設定ファイル (pre-commit-global.yaml / typos-global.toml) のある
-# gate_home (= 実ファイルのあるディレクトリの親) を求める。
-# macOS の readlink は -f 非対応のため symlink を1つずつ辿り、ディレクトリのリンクは cd -P で解決する
+# macOS の readlink は -f 非対応のため symlink を 1 つずつ辿る
 self_path=$0
 while [ -L "$self_path" ]; do
   link_dir=$(dirname "$self_path")
@@ -60,22 +28,18 @@ done
 self_dir=$(cd -P "$(dirname "$self_path")" && pwd -P)
 gate_home=$(dirname "$self_dir")
 
-# 保護ブランチの判定で止めるときのメッセージを出す
 gate_block() {
   echo "共通ゲート: $*" >&2
 }
 
-# 保護ブランチの判定に使う git コマンドが失敗したとき (止める側に倒す)
 gate_check_failed() {
   gate_block "保護ブランチの判定に失敗したため止めました ($*)"
 }
 
-# refs/remotes/<リモート>/HEAD が読めないとき
 gate_remote_head_broken() {
   gate_block "refs/remotes/$1/HEAD を読めないため止めました。git remote set-head $1 -a で直してください"
 }
 
-# refs/remotes/<リモート>/HEAD が指すブランチ名を出力する (無ければ何も出力しない)
 remote_default_branch() {
   local remote=$1 head_ref target rc
   head_ref="refs/remotes/$remote/HEAD"
@@ -96,7 +60,6 @@ remote_default_branch() {
   esac
 }
 
-# $1 のブランチが保護対象か ($2 は保護対象に加える、リモートの HEAD が指すブランチ)。
 # 大文字小文字は区別しない (macOS の既定のファイルシステムでは、loose ref の Main と main が同じファイルになるため)
 is_protected_branch() {
   local rc=1
@@ -109,7 +72,6 @@ is_protected_branch() {
   return "$rc"
 }
 
-# $1 の ref が保護ブランチと表記まで一致するか (リモートにまだ無い最初の push を通してよいか)
 is_exact_protected_ref() {
   case $1 in
     refs/heads/main | refs/heads/master) return 0 ;;
@@ -117,7 +79,6 @@ is_exact_protected_ref() {
   [ -n "$2" ] && [ "$1" = "refs/heads/$2" ]
 }
 
-# 40 桁 (SHA-1) か 64 桁 (SHA-256) の 16 進か
 is_sha() {
   case ${#1} in
     40 | 64) ;;
@@ -128,7 +89,6 @@ is_sha() {
   esac
 }
 
-# sha が 0 (ref が無い) か (is_sha で形を確かめた後に使う)
 is_zero_sha() {
   case $1 in
     *[!0]*) return 1 ;;
@@ -136,7 +96,6 @@ is_zero_sha() {
   esac
 }
 
-# pre-commit / pre-merge-commit / pre-applypatch: 保護ブランチ上で commit を作る操作を止める
 check_commit_protection() {
   local head_ref rc remotes on_branch=0 branch default_branch
   head_ref=$(git symbolic-ref -q HEAD)
@@ -187,8 +146,6 @@ check_commit_protection() {
   fi
 }
 
-# pre-push: 標準入力の各行 (<local ref> <local sha> <remote ref> <remote sha>) を検査する
-# $1 は push 先のリモート名 (URL を直接指定したときは URL)、$2 は push の入力
 check_push_protection() {
   local remote=$1 rest=$2 default_branch blocked=0 rc line kind branch
   local local_ref local_sha remote_ref remote_sha
@@ -207,7 +164,6 @@ check_push_protection() {
     else
       rest=${rest#*"$nl"}
     fi
-    # 空白で欄に分ける (glob の展開は止めておく)
     set -f
     # shellcheck disable=SC2086
     set -- $line
@@ -243,7 +199,6 @@ check_push_protection() {
       fi
     fi
 
-    # 新規作成 (remote sha が 0) と削除 (local sha が 0) 以外は、fast-forward でない更新 (force push) を止める
     if is_zero_sha "$local_sha" || is_zero_sha "$remote_sha"; then
       continue
     fi
@@ -271,7 +226,6 @@ check_push_protection() {
   [ "$blocked" -eq 0 ]
 }
 
-# git リポジトリ外では何もしない (保護ブランチを判定する hook では、判定できないので止める)
 common_dir=$(git rev-parse --git-common-dir 2>/dev/null) || {
   case $hook_name in
     pre-commit | pre-merge-commit | pre-applypatch | pre-push)
@@ -286,7 +240,7 @@ case $common_dir in
   *) common_dir="$PWD/$common_dir" ;;
 esac
 
-# 保護ブランチの判定 (opt-out では外れない)。連鎖より前に行い、止めるときはすぐ止める
+# エージェントが環境変数 1 つでゲートを外せないよう、この判定は opt-out の対象にしない
 case $hook_name in
   pre-commit | pre-merge-commit | pre-applypatch)
     check_commit_protection || exit 1
@@ -310,7 +264,7 @@ esac
 status=0
 chained=0
 
-# リポジトリ固有の hook へ連鎖する (サンプルファイルは実行権限が無いため自然に除外される)
+# core.hooksPath を設定すると git は .git/hooks を見なくなるため、連鎖しないとリポジトリ固有の hook が無言で止まる
 local_hook="$common_dir/hooks/$hook_name"
 if [ -x "$local_hook" ]; then
   chained=1
@@ -321,12 +275,9 @@ if [ -x "$local_hook" ]; then
   fi
 fi
 
-# pre-commit 以外は連鎖のみで終了する
 if [ "$hook_name" != "pre-commit" ]; then
   exit "$status"
 fi
-
-# --- ここから pre-commit の共通チェック ---
 
 repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || exit "$status"
 repo_config="$repo_root/.pre-commit-config.yaml"
@@ -343,7 +294,6 @@ if [ "$has_pre_commit" -eq 1 ] && [ "$chained" -eq 0 ] && [ -f "$repo_config" ];
   (cd "$repo_root" && pre-commit run) || status=$?
 fi
 
-# opt-out 判定 (共通チェックだけをスキップする)
 if [ "${GLOBAL_GATE_SKIP:-}" = "1" ] \
   || [ "$(git config --bool gate.skip 2>/dev/null || true)" = "true" ] \
   || [ -e "$common_dir/GATE_DISABLED" ]; then
@@ -360,13 +310,11 @@ fi
 # 共通 suite はリポジトリの設定に同じ hook があっても実行する。
 # hook の id が同じでも stages などの実行条件まで同じとは限らず、リポジトリ側の設定で共通チェックが弱まるため
 
-# typos / shellcheck (PATH 上のバイナリを使う hook) が無い環境では、その hook だけ飛ばす
 skip_ids=${SKIP:-}
 for tool in typos shellcheck; do
   command -v "$tool" >/dev/null 2>&1 || skip_ids="${skip_ids:+$skip_ids,}$tool"
 done
 
-# GLOBAL_GATE_HOME は pre-commit-global.yaml の typos が共通の許可語リストを参照するのに使う
 (cd "$repo_root" && SKIP=$skip_ids GLOBAL_GATE_HOME=$gate_home pre-commit run --config "$gate_home/pre-commit-global.yaml") || status=$?
 
 exit "$status"

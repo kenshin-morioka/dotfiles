@@ -1,5 +1,4 @@
-# 全リポジトリ共通ゲート (git/hooks/gate-dispatch.sh) を有効化する。~/.gitconfig から include される
-# ~/.config/git/gate.gitconfig へのリンクは mise run link が ~/.config/git/hooks の後に張る。
+# このファイルへのリンクは mise run link が ~/.config/git/hooks の後に張る。
 # リンクが無い間は include が無視されるため、hook の無いディレクトリを hooksPath が指して
 # 全リポジトリの hook が黙って止まる状態にはならない
 [core]

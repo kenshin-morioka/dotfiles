@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Brewfile にないインストール済みパッケージを、確認のうえ Brewfile に追記する
 # shellcheck disable=SC2001  # 複数行の各行を加工するため sed を使う (${変数//検索/置換} では読みにくくなる)
 set -euo pipefail
-# mise を介さず直接実行されたときは、このファイルの位置からリポジトリのルートを求める
 MISE_PROJECT_ROOT="${MISE_PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 brewfile="$MISE_PROJECT_ROOT/homebrew/Brewfile"
 # brew bundle dump はコメント・グループ分けを消し、非公式 tap も書き込むため使わず追記だけ行う
@@ -20,7 +18,6 @@ echo "🔄 Brewfile にないパッケージがインストールされていま
 [ -z "$new_formulae" ] || echo "$new_formulae" | sed 's/^/   brew /'
 [ -z "$new_casks" ] || echo "$new_casks" | sed 's/^/   cask /'
 answer=""
-# 非対話実行では入力を待てないため追記しない
 [ -t 0 ] && { read -r -p "Brewfile に追記しますか? [y/N] " answer || true; }
 if [[ ! "$answer" =~ ^[yY]$ ]]; then
   echo "⏭️  追記をスキップしました"

@@ -12,8 +12,7 @@ local plugins = {
   },
   {
     'Mofiqul/vscode.nvim',
-    -- カラースキームは起動時に即ロードする。priority は lazy = false のときだけ効く
-    -- (event 指定だと無視され、起動直後に未スタイル状態が一瞬見える)
+    -- event 指定だと priority が無視され、起動直後に未スタイル状態が一瞬見える
     lazy = false,
     priority = 1000,
     config = function() require 'extensions.vscode-theme' end,
@@ -25,8 +24,6 @@ local plugins = {
   },
   {
     'kevinhwang91/nvim-hlslens',
-    -- 検索 (/ ? * 等) の直前にロードする。nvim-scrollbar の search handler が
-    -- require('hlslens') した場合も lazy.nvim 経由でロードされる
     event = { 'CmdlineEnter' },
     keys = { '*', '#', 'n', 'N' },
     config = function() require 'extensions.nvim-hlslens' end,
@@ -224,7 +221,6 @@ local plugins = {
     -- tmux / WezTerm / nvim のペイン移動を Ctrl+hjkl で統一する (WezTerm 側は wezterm/keybinds.lua)
     'mrjones2014/smart-splits.nvim',
     lazy = false,
-    -- WezTerm 側の端では移動を止める (nvim 内で反対側へ回り込ませない)
     opts = function()
       return {
         mux = { backend = require 'extensions.smart-splits-wezterm' },
@@ -268,7 +264,6 @@ local opts = {
 
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
 if not (vim.uv or vim.loop).fs_stat(lazypath) then
-  -- lazy.nvim 本体は lazy-lock.json に記録されたコミットで取得する (ブランチ先頭には追従しない)
   -- 記録が読めない・チェックアウトに失敗したときは、未固定のまま使わないよう取得物を消して止める
   local ok, lock = pcall(function()
     return vim.json.decode(table.concat(vim.fn.readfile(vim.fn.stdpath("config") .. "/lazy-lock.json"), "\n"))

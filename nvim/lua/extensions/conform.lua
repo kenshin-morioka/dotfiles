@@ -2,7 +2,6 @@
 -- terraform / tofu は mise でプロジェクトごとに切り替わる (グローバル未設定で shim は常に存在する)。
 -- そのため実行ファイルの有無では選べず、そのディレクトリで有効な方を mise which で判定する。
 -- mise which が固まっても保存を止めないよう待機に上限を設け、超過時は整形しない。
--- 戻り値は (実行ファイルのパス | nil, タイムアウトしたか)
 local TIMEOUT_CODE = 124
 
 local function mise_which(name, dir)

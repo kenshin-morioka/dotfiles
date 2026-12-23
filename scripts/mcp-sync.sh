@@ -1,13 +1,8 @@
 #!/usr/bin/env bash
-# MCP サーバー定義の正本 (agents/mcp/servers.json) を Claude Code (user スコープ)・Codex・Antigravity CLI (agy) に反映する。
-# - 正本は Claude Code の mcpServers 形式。文字列中の $HOME は反映時に展開する
-# - どのツールも設定ファイルに自動生成の内容を書き込むため、ファイルは上書きせず各 CLI の登録コマンドで反映する
-# - 既に同じ定義なら何もしない。正本にないサーバーは削除せず報告だけする
-# - 登録し直すと既存の設定が失われる次の場合は、更新せず差分と手順を表示する
-#   - Claude Code の HTTP・SSE 等の stdio 以外のサーバー: claude mcp remove が保存済みの OAuth トークンも消す
-#   - Codex の登録済みサーバー: codex mcp add が [mcp_servers.<name>] を丸ごと書き直し、手動の設定 (enabled_tools 等) が消える
-#   - agy の登録済みサーバー: agy mcp add が mcpServers.<name> を丸ごと書き直し、手動の設定 (enabledTools・disabled 等) が消える
-# 使い方: mcp-sync.sh [--dry-run]  (--dry-run は変更内容を表示するだけで反映しない)
+# 登録し直すと既存の設定が失われる次の場合は、更新せず差分と手順を表示する
+# - Claude Code の HTTP・SSE 等の stdio 以外のサーバー: claude mcp remove が保存済みの OAuth トークンも消す
+# - Codex の登録済みサーバー: codex mcp add が [mcp_servers.<name>] を丸ごと書き直し、手動の設定 (enabled_tools 等) が消える
+# - agy の登録済みサーバー: agy mcp add が mcpServers.<name> を丸ごと書き直し、手動の設定 (enabledTools・disabled 等) が消える
 set -euo pipefail
 
 dry_run=false
@@ -22,7 +17,6 @@ esac
 
 root="${MISE_PROJECT_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 src="$root/agents/mcp/servers.json"
-# 手順の案内用 (どのディレクトリで実行しても dotfiles のタスクを呼べるようにする)
 rerun="mise -C $(printf %q "$root") run mcp-sync"
 if [ ! -f "$src" ]; then
   echo "⏭️  $src がないため MCP の同期をスキップします (submodule 未取得なら git submodule update --init)"
@@ -30,7 +24,6 @@ if [ ! -f "$src" ]; then
 fi
 
 echo "🔌 MCP サーバーを同期中...$([ "$dry_run" = false ] || echo ' (dry-run)')"
-# { サーバー名: 定義 }
 servers=$(jq --arg home "$HOME" '.mcpServers | if type == "object" then . else error("mcpServers がありません") end | walk(if type == "string" then gsub("\\$HOME(?![A-Za-z0-9_])"; $home) else . end)' "$src")
 # CLI が補う既定値 (null・空配列・空オブジェクト) の有無を差分扱いしないよう、空の値を除いて比較する
 strip='with_entries(select(.value != null and .value != [] and .value != {}))'
@@ -41,7 +34,6 @@ sync_claude() {
     echo "  ⏭️  claude コマンドがないため Claude Code をスキップします"
     return
   fi
-  # user スコープは ~/.claude.json (CLAUDE_CONFIG_DIR 指定時はその直下の .claude.json) の mcpServers に保存される
   local cfg="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json" registered='{}' name def old current desired action changed=0
   if [ -f "$cfg" ] && ! registered=$(jq '.mcpServers // {}' "$cfg"); then
     echo "  ❌ claude: $cfg を読めないため Claude Code をスキップします"
@@ -83,7 +75,6 @@ sync_claude() {
       fi
       continue
     fi
-    # Claude Code が保存しない項目が正本にあると、次回も「更新」になるため知らせる
     current=$(jq -cS --arg n "$name" ".mcpServers[\$n] // {} | $norm" "$cfg") || current=""
     [ "$current" = "$desired" ] ||
       echo "    ⚠️  登録内容が正本と一致しません$(diff_note "$current" "$desired")。Claude Code が保存しない項目なら正本から外してください"
@@ -98,7 +89,6 @@ sync_codex() {
     return
   fi
   local out registered name def unsupported current desired action changed=0 args arg answer
-  # { サーバー名: transport } (codex mcp add が書く config.toml の [mcp_servers.<name>] に対応)
   if ! out=$(codex mcp list --json) || ! registered=$(jq 'map({(.name): .transport}) | add // {}' <<<"$out"); then
     echo "  ❌ codex: 登録済みのサーバーを取得できないため Codex をスキップします"
     failed=1
@@ -127,7 +117,6 @@ sync_codex() {
     # OAuth 対応の HTTP サーバーは登録後にそのままブラウザでのログインが始まるため、確認してから登録する
     if jq -e '.type == "http"' <<<"$def" >/dev/null; then
       answer=""
-      # 非対話実行では入力を待てないため登録しない
       [ -t 0 ] && { read -r -p "    ブラウザでの OAuth ログインが始まることがあります。登録しますか? [y/N] " answer || true; }
       if [[ ! "$answer" =~ ^[yY]$ ]]; then
         echo "    ⏭️  登録をスキップしました (対話端末で $rerun を実行すると登録できます)"
@@ -154,7 +143,6 @@ sync_agy() {
     echo "  ⏭️  agy コマンドがないため Antigravity CLI をスキップします"
     return
   fi
-  # グローバルの定義は ~/.gemini/config/mcp_config.json の mcpServers に保存される (https://antigravity.google/docs/mcp)
   local cfg="$HOME/.gemini/config/mcp_config.json" registered='{}' name def unsupported current desired action changed=0 args arg
   if [ -f "$cfg" ] && ! registered=$(jq '.mcpServers // {}' "$cfg"); then
     echo "  ❌ agy: $cfg を読めないため Antigravity CLI をスキップします"
@@ -200,8 +188,7 @@ sync_agy() {
   report_extra agy "$(jq -c 'keys' <<<"$registered")"
 }
 
-# codex mcp add / agy mcp add で指定できない項目を「a, b」の形で返す (すべて指定できれば空)。
-# 指定できるのは stdio の command・args・env と HTTP の url で、改行を含まない文字列だけ
+# 各 CLI で指定できるのは stdio の command・args・env と HTTP の url で、改行を含まない文字列だけ
 cli_unsupported() {
   jq -r '
     def str: type == "string" and (test("\n") | not);
@@ -214,7 +201,6 @@ cli_unsupported() {
     | join(", ")' <<<"$1"
 }
 
-# 正本の各サーバーについて、現在の定義 (なければ空) と比べて 追加 / 更新 / 変更なし を返す
 plan() {
   local current="$1" desired="$2"
   if [ -z "$current" ]; then
@@ -226,7 +212,6 @@ plan() {
   fi
 }
 
-# 更新時に差分のある項目名を「 (差分: a, b)」の形で返す (env 等の値は表示しない)
 diff_note() {
   [ -n "$1" ] || return 0
   jq -rn --argjson a "$1" --argjson b "$2" '[$a + $b | keys[] | select($a[.] != $b[.])] | " (差分: \(join(", ")))"'

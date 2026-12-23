@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Finder のダブルクリックで Neovim を開く .app を ~/Applications に生成する (macOS 専用)
 set -euo pipefail
-# mise を介さず直接実行されたときは、このファイルの位置からリポジトリのルートを求める
 MISE_PROJECT_ROOT="${MISE_PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 if [ "$(uname -s)" != Darwin ]; then
   echo "❌ macOS 専用のタスクです"
@@ -22,9 +20,8 @@ osacompile -o "$app_dst" "$app_src"
 plist="$app_dst/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Delete :CFBundleIdentifier" "$plist" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string $app_id" "$plist"
-# Neovim ロゴ PNG をマルチ解像度 .icns にして差し替え。
 # osacompile の `on open` ハンドラ付き .app は droplet 扱いで CFBundleIconFile=droplet なので droplet.icns を上書きする。
-# また Assets.car (compiled icon catalog) が .icns より優先されるため削除する。
+# また Assets.car が .icns より優先されるため削除する。
 iconset="$(mktemp -d)/$app_name.iconset"
 mkdir -p "$iconset"
 for size in 16 32 64 128 256 512; do

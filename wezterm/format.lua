@@ -22,7 +22,6 @@ local function read_file(path)
 	return content
 end
 
--- gitconfig を再帰的に走査して [ghq] root を探す。include の循環は visited で防ぐ。
 local function find_ghq_root_in_gitconfig(path, depth, visited)
 	if depth > 5 then
 		return nil
@@ -68,10 +67,6 @@ local function find_ghq_root_in_gitconfig(path, depth, visited)
 	return nil
 end
 
--- ghq root を解決する。優先順位:
---   1. 環境変数 GHQ_ROOT
---   2. ~/.gitconfig / ~/.config/git/config の [ghq] root（include も追跡）
---   3. $HOME/ghq
 -- run_child_process は config 読み込み中は coroutine 外で yield 不能なため使わない。
 local function resolve_ghq_root()
 	local env_root = os.getenv("GHQ_ROOT")
@@ -115,7 +110,6 @@ function M.tab_label(pane)
 		return fallback
 	end
 
-	-- ghq root 配下なら <host>/<owner>/<repo> の repo を返す
 	if path == GHQ_ROOT or path:sub(1, #GHQ_ROOT + 1) == GHQ_ROOT .. "/" then
 		local rel = path:sub(#GHQ_ROOT + 2)
 		local _host, _owner, repo = rel:match("^([^/]+)/([^/]+)/([^/]+)")
@@ -124,7 +118,6 @@ function M.tab_label(pane)
 		end
 	end
 
-	-- ghq root 取得に失敗した場合のフォールバック: <something>/<host.tld>/<owner>/<repo> を検出
 	local repo = path:match("/[^/]+%.[^/]+/[^/]+/([^/]+)")
 	if repo then
 		return repo

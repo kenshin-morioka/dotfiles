@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# 実行中のプラットフォームを macos / wsl / linux のいずれかで出力する。
 # WSL は Linux の一種だが、Windows ホスト連携 (クリップボード等) が必要なため別扱いにする
 set -euo pipefail
 

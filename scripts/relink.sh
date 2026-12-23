@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# pull (post-merge) / ブランチ切り替え (post-checkout) 後にシンボリックリンクを張り直す。
-# agents/skills/* などワイルドカード定義のリンクは、エントリ追加時に link の再実行が必要なため。
+# agents/skills/* などワイルドカード定義のリンクは、エントリ追加時に link の再実行が必要
 set -euo pipefail
 
 # post-checkout のファイル単位チェックアウト (git checkout -- <file>) では不要

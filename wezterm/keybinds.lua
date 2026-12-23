@@ -1,7 +1,6 @@
 local wezterm = require("wezterm")
 local act = wezterm.action
 
--- ペインをタブ全体の 5% 単位でリサイズする (Left/Right は列数、Up/Down は行数を基準にする)
 local function adjust_pane_size(direction)
 	return wezterm.action_callback(function(window, pane)
 		local tab_size = window:active_tab():get_size()
@@ -11,7 +10,6 @@ local function adjust_pane_size(direction)
 	end)
 end
 
--- Ctrl+hjkl でペイン移動する。nvim と tmux 内ではキーをそのまま渡し、それ以外は WezTerm のペインを移動する。
 -- smart-splits は IS_NVIM を立てないため、前面プロセス名でも nvim を判定する
 local function navigate_pane(key, direction)
 	return wezterm.action_callback(function(window, pane)
@@ -37,11 +35,9 @@ return {
 		{ key = "RightArrow", mods = "ALT|SUPER", action = act.MoveTabRelative(1) },
 		{ key = "Enter", mods = "ALT", action = act.ToggleFullScreen },
 
-		-- split tab
 		{ key = "t", mods = "SHIFT|SUPER", action = act.SplitHorizontal({ domain = "CurrentPaneDomain" }) },
 		{ key = "t", mods = "ALT|SUPER", action = act.SplitVertical({ domain = "CurrentPaneDomain" }) },
 
-		-- FontSize
 		{ key = "0", mods = "SUPER", action = act.ResetFontSize },
 		{ key = "=", mods = "SUPER", action = act.IncreaseFontSize },
 		{ key = "-", mods = "SUPER", action = act.DecreaseFontSize },
@@ -51,7 +47,6 @@ return {
 		-- 記号キーは SHIFT が正規化されないため、Shift+- で入力される "_" も明示的に定義する
 		{ key = "_", mods = "SHIFT|CTRL", action = act.DecreaseFontSize },
 
-		-- clipboard
 		{ key = "c", mods = "SHIFT|CTRL", action = act.CopyTo("Clipboard") },
 		{ key = "c", mods = "SUPER", action = act.CopyTo("Clipboard") },
 		{ key = "v", mods = "SHIFT|CTRL", action = act.PasteFrom("Clipboard") },
@@ -60,7 +55,6 @@ return {
 		{ key = "[", mods = "SHIFT|SUPER", action = act.ActivateTabRelative(-1) },
 		{ key = "]", mods = "SHIFT|SUPER", action = act.ActivateTabRelative(1) },
 
-		-- SHIFT|CTRL は小文字キーで定義する (wezterm が正規化するため大文字側の重複定義は不要)
 		{ key = "f", mods = "SHIFT|CTRL", action = act.Search("CurrentSelectionOrEmptyString") },
 		{ key = "f", mods = "SUPER", action = act.Search("CurrentSelectionOrEmptyString") },
 		{ key = "h", mods = "SHIFT|CTRL", action = act.HideApplication },
@@ -100,15 +94,12 @@ return {
 		{ key = "Copy", mods = "NONE", action = act.CopyTo("Clipboard") },
 		{ key = "Paste", mods = "NONE", action = act.PasteFrom("Clipboard") },
 
-		-- LEADER keybinds
 		{ key = "b", mods = "LEADER", action = act.EmitEvent("toggle-opacity") },
 
-		-- Command + Arrow (send Home/End keys)
 		{ key = "LeftArrow", mods = "SUPER", action = act.SendKey({ key = "Home" }) },
 		{ key = "RightArrow", mods = "SUPER", action = act.SendKey({ key = "End" }) },
 		{ key = "UpArrow", mods = "SUPER", action = act.SendKey({ key = "Home", mods = "CTRL" }) },
 		{ key = "DownArrow", mods = "SUPER", action = act.SendKey({ key = "End", mods = "CTRL" }) },
-		-- Shift + Command + Arrow (select to Home/End)
 		{ key = "LeftArrow", mods = "SHIFT|SUPER", action = act.SendKey({ key = "Home", mods = "SHIFT" }) },
 		{ key = "RightArrow", mods = "SHIFT|SUPER", action = act.SendKey({ key = "End", mods = "SHIFT" }) },
 		{ key = "UpArrow", mods = "SHIFT|SUPER", action = act.SendKey({ key = "Home", mods = "SHIFT|CTRL" }) },

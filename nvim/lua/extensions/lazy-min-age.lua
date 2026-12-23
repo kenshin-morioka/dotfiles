@@ -9,7 +9,6 @@ local Semver = require("lazy.manage.semver")
 
 local MIN_AGE = 2 * 24 * 60 * 60
 
---- 失敗時は nil、成功時は空行を除いた出力行を返す
 --- 失敗時は呼び出し側で今のコミットに留める (更新しない側に倒す)。git の失敗自体は lazy の fetch 等で表面化する
 ---@return string[]?
 local function git(dir, args)
@@ -22,13 +21,11 @@ local function git(dir, args)
   end, lines)
 end
 
---- range の first-parent 履歴のうち cutoff 以前の最新コミット
 local function aged_commit(dir, range, cutoff)
   local out = git(dir, { "log", "-1", "--first-parent", "--format=%H", "--before=@" .. cutoff, range })
   return out and out[1]
 end
 
---- version 指定に合うタグのうち cutoff 以前に作成された最新のもの
 local function aged_version(plugin, cutoff)
   local dates = {}
   for _, line in ipairs(git(plugin.dir, { "for-each-ref", "--format=%(refname:strip=2) %(creatordate:unix)", "refs/tags" }) or {}) do
@@ -50,7 +47,6 @@ local get_target = Git.get_target
 ---@param plugin LazyPlugin
 function Git.get_target(plugin)
   local target = get_target(plugin)
-  -- ローカルプラグインと commit / tag 固定のプラグインは対象外
   if not (target and target.commit) or plugin._.is_local or plugin.commit or plugin.tag then
     return target
   end
@@ -60,7 +56,6 @@ function Git.get_target(plugin)
     return target
   end
 
-  -- 条件を満たす更新先がなければ今のコミットに留める
   -- 新規 clone 直後は clone 時点の最新コミットが展開済みで留める先がないため、エラーにして知らせる
   local function keep_current()
     if cloned then
@@ -86,7 +81,6 @@ function Git.get_target(plugin)
     return { branch = target.branch, version = version, tag = version.tag, commit = commit }
   end
 
-  -- HEAD.. で絞り、今のコミットより古いコミットへは戻さない
   local commit = aged_commit(plugin.dir, cloned and target.commit or "HEAD.." .. target.commit, cutoff)
   return commit and { branch = target.branch, commit = commit } or keep_current()
 end

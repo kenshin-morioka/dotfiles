@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# TPM (Tmux Plugin Manager) をインストールする
 set -euo pipefail
 tpm_dir="$HOME/.config/tmux/plugins/tpm"
 if [ -d "$tpm_dir" ]; then

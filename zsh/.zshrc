@@ -1,20 +1,8 @@
 # shellcheck shell=bash
-# ====================
-# 環境変数
-# ====================
-# PATH は非対話シェルでも通るよう zsh/.zshenv に集約している
-# COWPATH は Homebrew の prefix が決まる brew shellenv の後で設定する (Tools & Environment 節)
 
-# ====================
-# Basic Settings
-# ====================
 umask 022
 limit coredumpsize 0
 
-# ====================
-# Tools & Environment
-# ====================
-# Homebrew の場所は macOS (Apple Silicon) と Linuxbrew で異なる
 for brew_bin in /opt/homebrew/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
   [[ -x "$brew_bin" ]] && eval "$("$brew_bin" shellenv)" && break
 done
@@ -24,38 +12,26 @@ eval "$(mise activate zsh)"
 eval "$(direnv hook zsh)"
 eval "$(starship init zsh)"
 eval "$(zoxide init zsh)"
-# --disable-up-arrow: 上矢印は従来の zsh 履歴のまま、Ctrl-R のみ atuin にする
 eval "$(atuin init zsh --disable-up-arrow)"
 
-# ====================
-# Key Bindings
-# ====================
-# EDITOR=nvim だと zsh は viins をデフォルトキーマップにするため、
-# プラグイン (zsh-abbr 等) のバインドが emacs キーマップに乗るよう
-# sheldon のロードより前に emacs モードへ切り替えておく
+# EDITOR=nvim だと zsh は viins を既定にし、sheldon で読むプラグインのバインドが emacs キーマップに乗らないため、
+# sheldon のロードより前に切り替える
 bindkey -e
 bindkey '^[[1;3D' backward-word
 bindkey '^[[1;3C' forward-word
 bindkey '^[OH' beginning-of-line
 bindkey '^[OF' end-of-line
 
-# ====================
-# Plugins (sheldon)
-# ====================
-# プラグイン定義は ~/.config/sheldon/plugins.toml (sheldon/plugins.toml)
 eval "$(sheldon source)"
 
-# oh-my-zsh 廃止に伴い自前で実行する。zsh-completions の fpath 追加より後に置くこと
+# zsh-completions の fpath 追加より後に置く必要がある
 autoload -Uz compinit && compinit
 
-# ====================
-# Aliases
-# ====================
 alias ls='eza --group-directories-first'
 alias cat='bat --paging=never'
 alias vim='nvim'
 alias midna='pi'
-# BSD sed は \s 非対応のため [[:space:]] を使う。fzf は単一選択なので head は不要
+# BSD sed は \s 非対応のため [[:space:]] を使う
 alias -g lb='`git branch | fzf --prompt "GIT BRANCH> " | sed -e "s/^\*[[:space:]]*//"`'
 alias de='docker exec -it $(docker ps | fzf | cut -d " " -f 1) /bin/bash'
 
@@ -64,9 +40,6 @@ if [[ $(uname) = "Darwin" ]]; then
   alias strace="echo strace is not on OSX. use dtruss"
 fi
 
-# ====================
-# Abbreviations
-# ====================
 {
   abbr -S ll='eza -l --git --group-directories-first'
   abbr -S la='eza -a --group-directories-first'
@@ -102,9 +75,6 @@ fi
   abbr -S tkr='rm -f ~/.local/share/tmux/resurrect/last'
 } >> /dev/null
 
-# ====================
-# Functions
-# ====================
 function select-ai-cli() {
   local -a choices
   local selected
@@ -118,19 +88,16 @@ function select-ai-cli() {
   if [[ "$selected" = codex ]]; then
     codex "$@"
   elif [[ "$selected" = midna ]]; then
-    # midna は pi の alias で command では解決できないため pi を直接呼ぶ
     pi "$@"
   else
     command "$selected" "$@"
   fi
 }
 
-# 共有設定をプロファイルとして適用し、信頼済みプロジェクトなどの自動生成設定はローカルに保持する
 function codex() {
   command codex --profile dotfiles "$@"
 }
 
-# 起動前に 1 秒だけ cmatrix を流す遊び。cmatrix / timeout が無い環境では素直に nvim を起動する
 function nvim() {
   if command -v cmatrix &>/dev/null; then
     if command -v gtimeout &>/dev/null; then
@@ -142,9 +109,6 @@ function nvim() {
   command nvim "$@"
 }
 
-# ====================
-# Claude Worktree Resume
-# ====================
 function claude-worktree-resume() {
   local worktree_dir=".claude/worktrees"
   if [ ! -d "$worktree_dir" ]; then
@@ -179,9 +143,6 @@ function claude-worktree-resume-all() {
   done
 }
 
-# ====================
-# cargo
-# ====================
 function _cargo-project-root() {
   local proj="$PWD"
   while [ "$proj" != "/" ] && [ ! -f "$proj/Cargo.toml" ]; do
@@ -194,7 +155,6 @@ function _cargo-project-root() {
   echo "$proj"
 }
 
-# cargo metadata から列挙するので src/bin/foo/main.rs 形式や [[bin]] 定義も拾える
 function crb() {
   local proj
   proj=$(_cargo-project-root) || return 1
@@ -225,9 +185,6 @@ function cg() {
   fi
 }
 
-# ====================
-# tmux
-# ====================
 function tm() {
   if ! command -v tmux &>/dev/null; then
     echo "tmux is not installed"
@@ -247,8 +204,7 @@ function tm() {
   [ -n "$session" ] && tmux a -t "$session"
 }
 
-# 各タブはそのセッションのアクティブペイン cwd で起動するため、
-# WezTerm のタブ名 (format.tab_label) がリポジトリ名等を解決できる
+# WezTerm のタブ名 (format.tab_label) は cwd から決まるため、セッションの cwd で起動する
 function tma() {
   if ! command -v tmux &>/dev/null; then
     echo "tmux is not installed"
@@ -269,9 +225,7 @@ function tma() {
 
   while IFS= read -r session; do
     local cwd
-    # display-message はクライアント状態を参照することがあり、対象セッションと
-    # 異なる cwd を返す場合があるため、list-panes で確実にセッションのアクティブ
-    # ペインを特定して cwd を取る
+    # display-message はクライアント状態により別セッションの cwd を返すことがあるため使わない
     cwd=$(tmux list-panes -t "${session}:" -F '#{?pane_active,#{pane_current_path},}' 2>/dev/null | grep -v '^$' | head -1)
     if [ -n "$cwd" ] && [ -d "$cwd" ]; then
       wezterm cli spawn --cwd "$cwd" -- tmux attach -t "$session"
@@ -282,15 +236,11 @@ function tma() {
   done <<< "$sessions"
 }
 
-# ====================
-# fzf
-# ====================
 export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git'
 export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
 export FZF_ALT_C_COMMAND='fd --type d --hidden --follow --exclude .git'
 
 
-# cdr の初期化 (fzf-cdr が `cdr -l` を使うために必要)
 autoload -Uz chpwd_recent_dirs cdr add-zsh-hook
 add-zsh-hook chpwd chpwd_recent_dirs
 
@@ -326,9 +276,6 @@ function fzf-cdr() {
 zle -N fzf-cdr
 bindkey '^u' fzf-cdr
 
-# ====================
-# History
-# ====================
 setopt EXTENDED_HISTORY
 setopt hist_ignore_all_dups
 setopt hist_ignore_space
@@ -339,28 +286,17 @@ setopt hist_no_store
 setopt hist_expand
 setopt share_history
 
-# ====================
-# Other
-# ====================
 export LISTMAX=50
 unsetopt bg_nice
 setopt list_packed
 setopt no_beep
 unsetopt list_types
 
-# ====================
-# IDE Integration
-# ====================
 # shellcheck disable=SC1090
 [[ "$TERM_PROGRAM" == "kiro" ]] && . "$(kiro --locate-shell-integration-path zsh)"
 
-# ====================
-# Machine Local Settings
-# ====================
-# マシン固有の設定 (git 追跡外)
 # shellcheck disable=SC1090,SC1091
 [ -f "$HOME/.zshrc.local" ] && source "$HOME/.zshrc.local"
 
-# Vite+ bin (https://viteplus.dev)
 # shellcheck disable=SC1091
 [ -f "${HOME}/.config/vite-plus/env" ] && . "${HOME}/.config/vite-plus/env"

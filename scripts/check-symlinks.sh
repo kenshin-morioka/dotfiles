@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
-# symlinks.txt の整合性を検査する (書式は symlinks.txt 冒頭のコメントを参照)
-# - 元ファイルが存在しない行はエラー (.gitignore 対象と submodule agents/ 配下は CI で取得されないため除く)
-# - 同じプラットフォームで有効になる行のリンク先が重複していたらエラー (末尾 `*` の行は配下を展開した名前で比較する)
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-# プラットフォームごとに有効なセクション (scripts/list-symlinks.sh と同じ対応)。macOS 標準の bash 3.2 でも動くよう連想配列は使わない
+# macOS 標準の bash 3.2 でも動くよう連想配列は使わない
 active_sections() {
   case "$1" in
     macos) echo " all macos " ;;
@@ -44,7 +41,6 @@ while IFS= read -r line; do
   dst="${line%%:*}"
   src="${line#*:}"
 
-  # 末尾 `*` は配下を個別にリンクする行なので、親ディレクトリの存在を見る。リンク先も展開後の名前で重複を判定する
   wildcard=0
   check="$src"
   if [ "${src##*/}" = "*" ]; then
@@ -59,7 +55,6 @@ while IFS= read -r line; do
     sections+=("$section")
     dsts+=("$dst")
   elif [ -d "$check" ]; then
-    # リンク先にスラッシュが無い (ホーム直下) ときは親が空になる
     dst_parent=""
     if [[ "$dst" == */* ]]; then
       dst_parent="${dst%/*}/"
@@ -78,7 +73,6 @@ while IFS= read -r line; do
     continue
   fi
   if [ "$wildcard" -eq 1 ]; then
-    # mise run link は親がディレクトリでなければ skip する
     if [ ! -d "$check" ]; then
       echo "ERROR: symlinks.txt:$lineno 末尾 * の元がディレクトリではありません (存在しない場合も含む): $check" >&2
       status=1

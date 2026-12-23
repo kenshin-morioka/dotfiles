@@ -43,9 +43,8 @@ require('ufo').setup {
   end
 }
 
--- diff バッファで nvim-ufo の "index out of bounds" エラーを防止する autocmd群
 -- unstaged な差分では右パネルが実ファイルバッファ(buftype="")のため、
--- ufo がアタッチされたまま diff モードに入り、Buffer._lines と実際の行数が乖離する
+-- ufo がアタッチされたまま diff モードに入り、行数が乖離して "index out of bounds" になる
 local ufo_diff_group = vim.api.nvim_create_augroup('ufo_diff_guard', {})
 
 vim.api.nvim_create_autocmd({ 'BufWinEnter', 'WinEnter' }, {
