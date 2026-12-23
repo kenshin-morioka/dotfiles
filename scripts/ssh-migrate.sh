@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# 既存の ~/.ssh/config (実ファイル) を、link がシンボリックリンクで上書きする前に ~/.ssh/config.local へ退避する
 set -euo pipefail
 if [ -f "$HOME/.ssh/config" ] && [ ! -L "$HOME/.ssh/config" ]; then
   if [ -e "$HOME/.ssh/config.local" ]; then
@@ -11,6 +10,5 @@ if [ -f "$HOME/.ssh/config" ] && [ ! -L "$HOME/.ssh/config" ]; then
   chmod 600 "$HOME/.ssh/config.local"
   echo "📦 既存の ~/.ssh/config を ~/.ssh/config.local に退避しました"
 fi
-# ControlPath (接続多重化ソケット) 用ディレクトリ
 mkdir -p "$HOME/.ssh/sockets"
 chmod 700 "$HOME/.ssh/sockets"

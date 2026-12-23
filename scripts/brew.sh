@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Brewfile の全パッケージをインストールし、古い依存パッケージを更新する
 set -euo pipefail
-# mise を介さず直接実行されたときは、このファイルの位置からリポジトリのルートを求める
 MISE_PROJECT_ROOT="${MISE_PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 echo "🍺 パッケージをインストール中..."
 brewfile="$MISE_PROJECT_ROOT/homebrew/Brewfile"

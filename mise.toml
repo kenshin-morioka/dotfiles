@@ -1,14 +1,7 @@
-# dotfiles のタスク定義 (mise run <task> で実行 / mise tasks で一覧表示)
-# - リポジトリのルートは mise が設定する $MISE_PROJECT_ROOT から解決する (CI 等、checkout 先が異なる環境でも動くように)
-# - 数行を超える処理は scripts/<タスク名>.sh に置き、ここからは呼ぶだけにする (shellcheck の検査対象にするため)
-
 [settings]
 # mise/config.toml がプロジェクト設定としても読み込まれるため、タスク実行前に言語ランタイムが自動インストールされるのを防ぐ
 task.run_auto_install = false
 
-# --------------------------------------
-# 一括セットアップ
-#
 [tasks.setup]
 description = "新マシンのセットアップを一括実行（冪等・再実行可）"
 shell = "bash -c"
@@ -17,13 +10,7 @@ run = '''
 "$MISE_PROJECT_ROOT/scripts/setup.sh"
 '''
 
-# --------------------------------------
-# シンボリックリンク (定義は symlinks.txt)
-#
-# 既存の ~/.ssh/config (実ファイル) をシンボリックリンクで上書きしてしまう前に
-# ~/.ssh/config.local へ退避する。ssh/config は config.local を Include するため挙動は変わらない。
 [tasks.ssh-migrate]
-# setup の内部ステップ (単体で使う場面がないため一覧から隠す)
 hide = true
 description = "既存の ~/.ssh/config を config.local へ退避 (link の前に自動実行)"
 shell = "bash -c"
@@ -32,9 +19,8 @@ run = '''
 "$MISE_PROJECT_ROOT/scripts/ssh-migrate.sh"
 '''
 
-# 旧構成の ~/.claude.json (このリポジトリの claude.json へのリンク) を実ファイルに戻す。
 # 実行中の Claude Code は差し替え前の実体へ書き続けてファイルが分かれるおそれがあるため、
-# pull 後などに自動で走る link には組み込まず、Claude Code を終了してから明示的に実行する
+# pull 後などに自動で走る link には組み込まない
 [tasks.claude-json-migrate]
 description = "~/.claude.json をリポジトリへのリンクから実ファイルに戻す (Claude Code を終了してから実行。Chrome 拡張を使う場合は Chrome も終了)"
 shell = "bash -c"
@@ -68,9 +54,6 @@ run = '''
 "$MISE_PROJECT_ROOT/scripts/doctor.sh"
 '''
 
-# --------------------------------------
-# Homebrew
-#
 [tasks.brew]
 description = "全パッケージをインストールし、古い依存パッケージを更新"
 shell = "bash -c"
@@ -79,8 +62,6 @@ run = '''
 "$MISE_PROJECT_ROOT/scripts/brew.sh"
 '''
 
-# インストール済みマシンでは brew bundle がスキップされるため、新規マシンで初めて
-# 失敗する問題 (非公式 tap・配布終了パッケージ) と、Brewfile 外の残留物・リンク切れをここで検出する
 [tasks.brew-check]
 description = "Brewfile の配布終了パッケージ・非公式 tap と、Brewfile 外の残留物・リンク切れを検出"
 shell = "bash -c"
@@ -115,9 +96,6 @@ run = '''
 "$MISE_PROJECT_ROOT/scripts/brew-sync.sh"
 '''
 
-# --------------------------------------
-# Neovim
-#
 [tasks.nvim-update]
 description = "Neovim プラグインを更新して lazy-lock.json の PR を作成"
 depends = ["require-main-branch"]
@@ -140,7 +118,6 @@ run = '''
 '''
 
 [tasks.require-main-branch]
-# nvim-update / lazy-commit の内部ステップ (単体で使う場面がないため一覧から隠す)
 hide = true
 shell = "bash -c"
 quiet = true
@@ -148,11 +125,7 @@ run = '''
 "$MISE_PROJECT_ROOT/scripts/require-main-branch.sh"
 '''
 
-# --------------------------------------
-# tmux
-#
 [tasks.tmux-init]
-# setup の内部ステップ (単体で使う場面がないため一覧から隠す)
 hide = true
 description = "TPM (Tmux Plugin Manager) をインストール"
 shell = "bash -c"
@@ -161,9 +134,6 @@ run = '''
 "$MISE_PROJECT_ROOT/scripts/tmux-init.sh"
 '''
 
-# --------------------------------------
-# macOS Launcher App (Finder ダブルクリック → Neovim)
-#
 [tasks.macos-app]
 description = "Finder ダブルクリックで Neovim を開く .app を ~/Applications に生成"
 shell = "bash -c"
@@ -178,7 +148,6 @@ quiet = true
 run = 'bash "$MISE_PROJECT_ROOT/macos/defaults.sh"'
 
 [tasks.linux-check]
-# setup の内部ステップ (単体で使う場面がないため一覧から隠す)
 hide = true
 description = "Linux / WSL の前提 (zsh・ロケール・Windows 側クリップボード連携) を確認して警告する"
 shell = "bash -c"
@@ -188,7 +157,6 @@ run = '''
 '''
 
 [tasks.codex-init]
-# setup の内部ステップ (単体で使う場面がないため一覧から隠す)
 hide = true
 description = "Codex の dotfiles プロファイル設定を雛形から生成"
 shell = "bash -c"
@@ -197,18 +165,12 @@ run = '''
 "$MISE_PROJECT_ROOT/scripts/codex-init.sh"
 '''
 
-# --------------------------------------
-# MCP サーバー (正本は agents/mcp/servers.json)
-#
 [tasks.mcp-sync]
 description = "MCP サーバー定義を Claude Code (user スコープ)・Codex・Antigravity CLI に反映 (--dry-run で表示のみ)"
 usage = 'flag "--dry-run" help="変更内容を表示するだけで反映しない"'
 quiet = true
 run = 'bash "$MISE_PROJECT_ROOT/scripts/mcp-sync.sh" ${usage_dry_run:+--dry-run}'
 
-# --------------------------------------
-# パッケージマネージャのレジストリ・クールダウン設定 (雛形は pkg-registry/、トークンは 1Password)
-#
 [tasks.pkg-registry-sync]
 description = "npm / pnpm / bun / uv / pip のレジストリ設定とクールダウンを 1Password から生成 (--dry-run で表示のみ)"
 usage = 'flag "--dry-run" help="変更有無を表示するだけで書き換えない"'

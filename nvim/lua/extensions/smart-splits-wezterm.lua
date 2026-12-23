@@ -1,5 +1,4 @@
 -- smart-splits.nvim 用の WezTerm バックエンド (v3 は WezTerm 連携を同梱しないため自前で持つ)。
--- nvim の端に着いたとき、WezTerm の隣のペインへフォーカスを移す。
 
 local DIRECTIONS = { left = 'Left', right = 'Right', up = 'Up', down = 'Down' }
 

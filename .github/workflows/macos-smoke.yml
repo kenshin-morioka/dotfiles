@@ -1,5 +1,4 @@
-# macOS ランナーで mise run link の smoke test を行う
-# Brewfile は brew bundle install だと時間がかかりすぎるため、構文検証として brew bundle list に留める
+# brew bundle install は時間がかかりすぎるため、構文検証として brew bundle list に留める
 name: macos-smoke
 
 on:
@@ -45,8 +44,7 @@ jobs:
         run: mise run link
 
       - name: Verify symlinks
-        # git 追跡対象のリンク元のみ検証する
-        # (git/.gitconfig.local 等の gitignore 対象や、非公開 submodule の agents/ 配下は CI 上に存在せず skip される)
+        # gitignore 対象や非公開 submodule の agents/ 配下は CI 上に存在せず skip される
         run: |
           set -euo pipefail
           targets=(

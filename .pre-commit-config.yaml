@@ -1,4 +1,3 @@
-# post-merge / post-checkout は relink 用。それ以外のフックは従来どおり pre-commit でのみ実行する
 default_install_hook_types: [pre-commit, post-merge, post-checkout]
 default_stages: [pre-commit]
 
@@ -35,7 +34,6 @@ repos:
         language: system
         types: [markdown]
 
-      # 追跡禁止ファイルが .gitignore から外れていないか
       - id: check-never-tracked
         name: check never-tracked files
         entry: scripts/check-never-tracked.sh
@@ -43,7 +41,6 @@ repos:
         pass_filenames: false
         always_run: true
 
-      # キーバインド定義を変更したら docs/CHEATSHEET.md も更新したか (staged の変更を見る。CI の PR では pre-commit.yml が --from-ref / --to-ref で別途実行する)
       - id: cheatsheet-sync
         name: check cheatsheet is updated with keybinds
         entry: scripts/check-cheatsheet-sync.sh
@@ -51,7 +48,6 @@ repos:
         pass_filenames: false
         always_run: true
 
-      # symlinks.txt の元ファイルの存在とリンク先の重複
       - id: symlinks-check
         name: check symlinks.txt
         entry: scripts/check-symlinks.sh
@@ -59,7 +55,6 @@ repos:
         pass_filenames: false
         always_run: true
 
-      # pull・ブランチ切り替え後にシンボリックリンクを張り直す (新規スキル等の反映)
       - id: relink
         name: relink (mise run link)
         entry: scripts/relink.sh
@@ -68,13 +63,11 @@ repos:
         always_run: true
         stages: [post-merge, post-checkout]
 
-  # Secret detection
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
     hooks:
       - id: gitleaks
 
-  # General hooks
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:

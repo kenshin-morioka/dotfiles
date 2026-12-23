@@ -1,17 +1,11 @@
--- 巨大ファイルを検知して重い機能を自動的に無効化するためのモジュール
--- 各プラグイン設定から require('bigfile').is_big(bufnr) で参照する
 local M = {}
 
--- このサイズまたは行数を超えたら「巨大ファイル」とみなす
 M.size_limit = 256 * 1024
 M.line_limit = 3000
--- 1行がこれを超えたら minified ファイルとみなす
 -- 超長行は treesitter のキャプチャ処理が1行に集中し描画がフリーズする
 M.long_line_limit = 5000
 
---- バッファに long_line_limit を超える行があるか (minified ファイル検知)
---- 結果は b:bigfile_long_line にキャッシュする
----@param bufnr number|nil 省略または0でカレントバッファ
+---@param bufnr number|nil
 ---@return boolean
 function M.has_long_line(bufnr)
   if bufnr == nil or bufnr == 0 then
@@ -36,9 +30,7 @@ function M.has_long_line(bufnr)
   return long
 end
 
---- バッファが巨大ファイルかどうかを判定する
---- 読み込み済みバッファでは結果を b:bigfile にキャッシュする
----@param bufnr number|nil 省略または0でカレントバッファ
+---@param bufnr number|nil
 ---@return boolean
 function M.is_big(bufnr)
   if bufnr == nil or bufnr == 0 then
@@ -62,7 +54,6 @@ function M.is_big(bufnr)
   return big
 end
 
---- キャッシュを破棄する (再読込・保存で内容が変わるため)
 ---@param bufnr number
 local function invalidate(bufnr)
   vim.b[bufnr].bigfile = nil

@@ -13,5 +13,4 @@ zsh/.zshrc.local
 /claude.json
 /claude.json.tmp.*
 
-# harness-eval の結果 (scripts/harness-eval.sh)
 scripts/harness-eval/

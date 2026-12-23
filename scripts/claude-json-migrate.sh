@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-# 旧構成の ~/.claude.json (このリポジトリの claude.json へのリンク) を実ファイルに戻す。Claude Code を終了してから実行する
 set -euo pipefail
-# mise を介さず直接実行されたときは、このファイルの位置からリポジトリのルートを求める
 MISE_PROJECT_ROOT="${MISE_PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 dst="$HOME/.claude.json"
 src="$MISE_PROJECT_ROOT/claude.json"
-# Claude Code が同じ場所に作る一時ファイルが残っていれば知らせる
 report_leftovers() {
   local leftovers
   leftovers=$(find "$MISE_PROJECT_ROOT" -maxdepth 1 -name 'claude.json.tmp.*' -exec printf '   %s\n' {} +)
@@ -27,7 +24,6 @@ if [ ! -L "$dst" ]; then
   report_leftovers
   exit 0
 fi
-# 文字列の完全一致に加え、相対パスのリンクや親ディレクトリ経由のリンクも同じファイルとして扱う
 if [ "$(readlink "$dst")" != "$src" ] && ! [ "$dst" -ef "$src" ]; then
   echo "❌ ~/.claude.json が $src 以外を指しています ($(readlink "$dst"))。手動で確認してください" >&2
   exit 1

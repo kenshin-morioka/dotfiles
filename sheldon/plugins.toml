@@ -1,11 +1,3 @@
-# sheldon プラグイン設定
-# https://sheldon.cli.rs/
-#
-# ロード順は定義順。zsh-syntax-highlighting は他プラグインの後 (最後) に
-# ロードする必要がある点に注意。
-#
-# 取得元はコミット SHA で固定している (コメントは対応するタグ)。更新手順は README を参照。
-
 shell = "zsh"
 
 [plugins]

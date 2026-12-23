@@ -1,28 +1,4 @@
 #!/bin/bash
-# ハーネス設定 (AGENTS.md / skills / MCP / hooks) の変更前後で、同じタスク群の成功率とトークン費用を比較する簡易 evals。
-#
-# 使い方:
-#   scripts/harness-eval.sh <tasks.tsv> [label]
-#
-#   tasks.tsv: タブ区切りで 1 行 1 タスク「<id>\t<プロンプト>\t<合否判定の正規表現>」。`#` 始まりの行は無視
-#              合否は claude の最終出力 (result) に正規表現が grep -E でマッチするかで判定する
-#   label:     結果ファイル名と CSV の 1 列目に入る識別子 (省略時は HEAD の短縮ハッシュ)
-#
-# 環境変数:
-#   HARNESS_EVAL_TOOL   claude (既定) または codex
-#   HARNESS_EVAL_MODEL  使用モデル (省略時は各ツールの既定)
-#   HARNESS_EVAL_ARGS   claude -p / codex exec に追加で渡す引数 (例: "--allowedTools Read,Grep")
-#
-# 結果: scripts/harness-eval/<label>-<timestamp>.csv (git 追跡外)
-#   列: label,task,pass,input_tokens,cache_creation,cache_read,output_tokens,cost_usd,duration_ms
-#   「常時ロード分」は cache_creation + cache_read + input_tokens の合計で比較する
-#   codex は cost を返さないため cost_usd は 0 になる
-#
-# 各タスクはカレントディレクトリで `claude -p` / `codex exec` を単発実行するため、通常セッションと同じ設定が読み込まれる。
-# 読み込まれる設定はツールごとに別物なので、比較条件を揃えるときは両方を確認すること:
-#   claude: ~/.claude/CLAUDE.md、リポジトリの CLAUDE.md、~/.claude/skills/、~/.claude.json と settings.json の MCP
-#   codex:  ~/.codex/AGENTS.md、リポジトリの AGENTS.md、~/.agents/skills/、~/.codex/config.toml の MCP
-# 比較したいリポジトリに cd してから実行すること。
 
 set -euo pipefail
 
@@ -70,7 +46,7 @@ while IFS=$'\t' read -r id prompt expect; do
                output_tokens: (.output_tokens // 0)}),
           total_cost_usd: 0, duration_ms: 0
         }' 2>/dev/null || echo "{}")
-  else # claude
+  else
     json=$(claude -p "$prompt" --output-format json ${model:+--model "$model"} $extra_args 2>/dev/null </dev/null || echo "{}")
   fi
   result=$(echo "$json" | jq -r '.result // ""')

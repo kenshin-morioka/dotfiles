@@ -1,15 +1,9 @@
 #!/usr/bin/env bash
-# symlinks.txt どおりにリンクされているかを読み取り専用で点検する (何も変更しない)。報告するもの:
-#   1. 定義どおりにリンクされていないもの (リンクが無い / 別の場所を指している / 実ファイルになっている)。直すべき問題
-#   2. ワイルドカード行 (末尾 `*`) のリンク先ディレクトリにある、dotfiles 管理外のエントリ。情報として出すだけ
-#      (他ツールが生成するスキルなどと同居する前提のため、問題には数えない)
-# 終了コード: 1 は [1] に問題がある、または symlinks.txt を読めないとき。管理外のエントリだけなら 0
 set -euo pipefail
 export LC_ALL=C
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# 管理外として報告しない既知のエントリ ($HOME からの相対パス)
 # ツール自身が管理する同期先・退避ディレクトリのみ例外にし、個別導入された管理外スキルは引き続き表示する
 known_exceptions=(
   ".claude/skills/synced" # Claude Code が管理する実ディレクトリ (AGENTS.md 参照)
@@ -41,13 +35,11 @@ info() {
   unmanaged=$((unmanaged + 1))
 }
 
-# $1=実際のリンク先パス $2=期待する元。定義どおりなら何も出力しない
 check_link() {
   local dst="$1" src="$2"
   if [ -L "$dst" ]; then
     local actual
     actual="$(readlink "$dst")"
-    # 相対リンクやリンクのリンクでも、同じ実体に解決されるなら定義どおりとみなす
     [ "$actual" = "$src" ] || [ "$dst" -ef "$src" ] || report "$dst は別の場所を指しています ($actual、期待: $src)"
   elif [ -e "$dst" ]; then
     report "$dst は実ファイル/実ディレクトリです (リンクではありません)"
@@ -56,8 +48,7 @@ check_link() {
   fi
 }
 
-# ディレクトリ直下のエントリ名 (壊れたリンクを含む) を 1 行ずつ出力。第 2 引数が all なら隠しファイルも含む
-# (link は `"$src_dir"/*` でリンクするため、管理対象の側は隠しファイルを含めない)
+# link は `"$src_dir"/*` でリンクするため、管理対象の側は隠しファイルを含めない
 list_names() {
   local dir="$1" p
   local pats=("$dir"/*)
@@ -79,7 +70,7 @@ if ! "$root/scripts/list-symlinks.sh" >"$tmp/links"; then
   exit 1
 fi
 echo "[1] symlinks.txt どおりにリンクされているか"
-groups_file="$tmp/groups" # <元ディレクトリ>\t<リンク先ディレクトリ> (ワイルドカード行のみ)
+groups_file="$tmp/groups"
 : >"$groups_file"
 while IFS=: read -r dst src; do
   rel="$dst"

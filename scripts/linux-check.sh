@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Linux / WSL の前提 (zsh・ロケール・Windows 側クリップボード連携) を確認して警告する
 set -euo pipefail
-# mise を介さず直接実行されたときは、このファイルの位置からリポジトリのルートを求める
 MISE_PROJECT_ROOT="${MISE_PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 warn() { echo "⚠️  $1"; }
 command -v zsh >/dev/null 2>&1 || warn "zsh がありません: sudo apt install -y zsh"

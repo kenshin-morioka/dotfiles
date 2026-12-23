@@ -1,35 +1,19 @@
-# SSH クライアント設定 (汎用設定のみ。dotfiles で管理)
-#
-# ホスト定義や秘匿情報 (社内サーバー、IP、ユーザー名等) は
-# ~/.ssh/config.local に書くこと (git 追跡外)。
-# ssh は各オプションについて「最初に見つかった値」を採用するため、
-# Include を先頭に置くことで config.local の設定がここの汎用設定より優先される。
+# ssh は各オプションで最初に見つかった値を採用するため、
+# config.local を優先させるには Include を先頭に置く
 Include ~/.ssh/config.local
 
-# --------------------------------------
-# 1Password の SSH agent
-#
-# 秘密鍵をディスクに置かず 1Password から使う。agent のソケットがあるマシンだけで有効にし、
-# 無いマシン (Linux、1Password 未導入) では従来どおり ssh-agent と鍵ファイルを使う
 Match exec "test -S \"$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock\""
   IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
 
-# --------------------------------------
-# 全ホスト共通のデフォルト
-#
 Host *
   # UseKeychain は macOS 固有で、Linux の OpenSSH は未知のオプションとしてエラーにするため無視させる
   IgnoreUnknown UseKeychain
-  # 鍵のパスフレーズを macOS Keychain に保存し、ssh-agent に自動追加する
   AddKeysToAgent yes
   UseKeychain yes
-  # 60 秒ごとに keepalive を送り、無操作時のタイムアウト切断を防ぐ
   ServerAliveInterval 60
   ServerAliveCountMax 3
-  # 接続を多重化し、同一ホストへの 2 回目以降の ssh / scp / git を高速化する
   ControlMaster auto
   # %h (実ホスト名) だと同じ HostName を持つ別名同士で接続を共有し、別アカウントの鍵で認証されるため %n (指定したホスト名) で分ける
   ControlPath ~/.ssh/sockets/%r@%n-%p
   ControlPersist 10m
-  # known_hosts のホスト名をハッシュ化する (流出時にアクセス先を秘匿)
   HashKnownHosts yes

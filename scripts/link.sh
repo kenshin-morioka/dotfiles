@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# symlinks.txt の定義どおりにシンボリックリンクを作成する。既存の実ファイル・実ディレクトリは退避する
 set -euo pipefail
-# mise を介さず直接実行されたときは、このファイルの位置からリポジトリのルートを求める
 MISE_PROJECT_ROOT="${MISE_PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 echo "🔗 シンボリックリンクを作成中..."
 # 既存の実ファイル・実ディレクトリの退避先。リンク先と同じ場所に置くと、スキルのディレクトリ等では
@@ -25,11 +23,9 @@ link_one() {
   ln -snf "$src" "$dst"
   echo "  リンク作成: $dst -> $src"
 }
-# 実行中のプラットフォームに該当する行だけを対象にする (scripts/list-symlinks.sh)
 "$MISE_PROJECT_ROOT/scripts/list-symlinks.sh" | while IFS=: read -r dst src; do
   dst="$HOME/$dst"
   src="$MISE_PROJECT_ROOT/$src"
-  # 末尾 `*` は配下のエントリを個別にリンクする (symlinks.txt 冒頭のコメント参照)
   if [ "${src##*/}" = "*" ]; then
     src_dir="${src%/*}"
     dst_dir="${dst%/*}"

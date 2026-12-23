@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Brewfile の配布終了パッケージ・非公式 tap と、Brewfile 外の残留物・リンク切れを検出する
 # shellcheck disable=SC2001  # 複数行の各行を加工するため sed を使う (${変数//検索/置換} では読みにくくなる)
 set -euo pipefail
-# mise を介さず直接実行されたときは、このファイルの位置からリポジトリのルートを求める
 MISE_PROJECT_ROOT="${MISE_PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 brewfile="$MISE_PROJECT_ROOT/homebrew/Brewfile"
 echo "🔍 Brewfile をチェック中..."
@@ -19,7 +17,6 @@ fi
 # deprecated / disabled なパッケージは配布終了 (予定) で、新規インストールが失敗しうる
 status_filter='"\(.name // .token) (\(if .disabled then "disabled" else "deprecated" end): \(.disable_reason // .deprecation_reason // "理由不明"))"'
 formulae=$(brew bundle list --formula --file="$brewfile")
-# cask は macOS 専用 (Linuxbrew には無い)
 casks=""
 [ "$(uname -s)" != Darwin ] || casks=$(brew bundle list --cask --file="$brewfile")
 # パイプラインやコマンド置換の中では brew info の失敗で止まらず、チェックが素通りするため個別に代入する
@@ -36,7 +33,6 @@ if [ -n "$deprecated" ]; then
   errors=1
 fi
 
-# Brewfile 外の残留物は、このマシンでだけ動いて新規マシンで再現しない状態の原因になる
 extra_taps=$(comm -23 <(brew tap | grep -v '^homebrew/' | sort) <(echo "$taps" | sort))
 extra_formulae=$(comm -23 <(brew list --formula --full-name --installed-on-request | sort) <(echo "$formulae" | sort))
 extra_casks=""

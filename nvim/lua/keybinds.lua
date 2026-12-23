@@ -1,31 +1,26 @@
--- leader（全マッピング定義より前に設定する）
+-- 全マッピング定義より前に設定する必要がある
 vim.g.mapleader = ','
 vim.g.maplocalleader = '\\'
 
--- Normal to Command
 vim.keymap.set("n", ":", ";")
 vim.keymap.set("n", ";", ":")
 
--- automatically joump to end of text you pasted
 vim.keymap.set("v", "y", "y`]")
 vim.keymap.set("n", "p", "p`]")
 -- <C-r><C-o>+ はレジスタ内容をリテラル挿入する (<C-r>+ だと autoindent / autopairs の影響を受ける)
-vim.keymap.set("v", "p", '"_c<C-r><C-o>+<Esc>') -- クリップボードを保持したままペースト
-vim.keymap.set("s", "p", '<C-g>"_c<C-r><C-o>+<Esc>') -- セレクトモード：ビジュアルに切り替えてからペースト
+vim.keymap.set("v", "p", '"_c<C-r><C-o>+<Esc>')
+vim.keymap.set("s", "p", '<C-g>"_c<C-r><C-o>+<Esc>')
 
 vim.keymap.set("n", "ZZ", "<NOP>")
 vim.keymap.set("n", "ZQ", "<NOP>")
 
--- do not overwrite default register
 vim.keymap.set("n", "x", '"_x')
 vim.keymap.set("n", "X", '"_X')
 
--- buffer
 vim.keymap.set("n", "<Tab>", ":bnext<CR>")
 vim.keymap.set("n", "<S-Tab>", ":bprev<CR>")
 vim.keymap.set("n", "<leader>q", ":bp|bd #<CR>")
 
--- cursor movement (Option + Arrow)
 vim.keymap.set("i", "<M-Left>", "<C-o>b")
 vim.keymap.set("i", "<M-Right>", "<C-o>w")
 vim.keymap.set("i", "<M-BS>", "<C-w>")
@@ -36,7 +31,6 @@ vim.keymap.set("n", "<M-Down>", "<C-d>")
 vim.keymap.set("i", "<M-Up>", "<C-o><C-u>")
 vim.keymap.set("i", "<M-Down>", "<C-o><C-d>")
 
--- 単語単位で選択 (Shift + Option + Arrow)
 vim.keymap.set("i", "<S-M-Left>", "<C-o>vb")
 vim.keymap.set("i", "<S-M-Right>", "<C-o>vw")
 vim.keymap.set("n", "<S-M-Left>", "vb")
@@ -44,7 +38,6 @@ vim.keymap.set("n", "<S-M-Right>", "vw")
 vim.keymap.set({ "v", "s" }, "<S-M-Left>", "b")
 vim.keymap.set({ "v", "s" }, "<S-M-Right>", "w")
 
--- Comment (Select mode)
 vim.keymap.set("s", "gc", "<C-g>gc", { remap = true })
 vim.keymap.set("s", "gb", "<C-g>gb", { remap = true })
 
@@ -61,18 +54,14 @@ for _, lhs in ipairs({ "grr", "grn", "gri", "gra", "grt" }) do
     end
 end
 
--- Diagnostics
 vim.keymap.set("n", "<leader>dd", vim.diagnostic.open_float)
 vim.keymap.set("n", "<leader>dl", vim.diagnostic.setloclist)
 
--- Clear search highlight
 vim.keymap.set("n", "<Esc><Esc>", ":nohlsearch<CR>", { silent = true })
 
--- Copy file path
 vim.keymap.set("n", "<leader>cp", ':let @+ = expand("%:.")<CR>', { silent = true, desc = "Copy relative path" })
 vim.keymap.set("n", "<leader>cP", ':let @+ = expand("%:p")<CR>', { silent = true, desc = "Copy absolute path" })
 
--- Markdown preview: WezTerm の右ペインに leaf をウォッチモードで開き、フォーカスは nvim に戻す
 vim.keymap.set("n", "<leader>mp", function()
 	local leaf = vim.fn.exepath("leaf")
 	if vim.env.WEZTERM_PANE == nil or leaf == "" then
@@ -91,11 +80,9 @@ vim.keymap.set("n", "<leader>mp", function()
 	vim.system({ "wezterm", "cli", "activate-pane", "--pane-id", vim.env.WEZTERM_PANE }):wait()
 end, { silent = true, desc = "Markdown preview (leaf)" })
 
--- Visual mode: Tab/Shift-Tabでインデント（選択維持）
 vim.keymap.set("v", "<Tab>", ">gv")
 vim.keymap.set("v", "<S-Tab>", "<gv")
 
--- Select mode: Tab/Shift-Tabでインデント（選択維持してSelectモードに戻る）
 -- LuaSnip のプレースホルダ選択中 (スニペット展開直後の select モード) は
 -- インデントではなくプレースホルダ間のジャンプに使う
 local function select_tab(dir, indent_keys)
@@ -111,14 +98,11 @@ end
 vim.keymap.set("s", "<Tab>", select_tab(1, "<C-g>>gv<C-g>"))
 vim.keymap.set("s", "<S-Tab>", select_tab(-1, "<C-g><gv<C-g>"))
 
--- Save without formatting
 vim.cmd("cnoreabbrev nw noautocmd w")
 
--- Lazy.nvim
 vim.keymap.set("n", "<leader>lu", ":Lazy update<CR>", { silent = true, desc = "Lazy update" })
 vim.keymap.set("n", "<leader>ls", ":Lazy sync<CR>", { silent = true, desc = "Lazy sync" })
 
--- Window resize (tmux-like, 5% of total per keystroke)
 local function resize_width(direction)
 	local step = math.max(1, math.floor(vim.o.columns * 0.05))
 	vim.cmd("vertical resize " .. direction .. step)
@@ -133,8 +117,6 @@ end, { silent = true, desc = "Width -5%" })
 vim.keymap.set("n", "<leader>>", function()
 	resize_width("+")
 end, { silent = true, desc = "Width +5%" })
--- tmux-like resize mode: first <leader>HJKL triggers a resize, then HJKL keep
--- resizing without leader until any other key exits.
 local function resize_mode()
 	while true do
 		vim.api.nvim_echo({ { "-- RESIZE -- (HJKL: resize, any other key: exit)", "MoreMsg" } }, false, {})
@@ -151,7 +133,7 @@ local function resize_mode()
 			resize_height("+")
 		elseif ch == "K" then
 			resize_height("-")
-		elseif ch == "\27" or ch == "q" then -- Esc / q to quit silently
+		elseif ch == "\27" or ch == "q" then
 			break
 		else
 			vim.api.nvim_feedkeys(ch, "n", false)

@@ -1,12 +1,7 @@
 #!/usr/bin/env bats
-# 全リポジトリ共通ゲート (git/hooks/ と git/gate.gitconfig) のテスト
-# - 実際の git 設定に触れないよう、HOME と GIT_CONFIG_GLOBAL をテスト用の一時ディレクトリに向ける
-# - 本番と同じく ~/.config/git/{hooks,gate.gitconfig} へのリンクと include で core.hooksPath を有効にする。
-#   gate-dispatch.sh の実行権限や hook 名のリンクが欠けていてもテスト失敗として検出できる
-# - PATH にスタブ (pre-commit / typos / shellcheck) を置き、呼び出しをログファイルで検証する。
-#   最後のテストだけは実物の pre-commit などを使う (無ければ skip)
-# - hook は shebang のとおり /bin/bash で動く (macOS では bash 3.2)。bats 自体は bash 3.2 だと
-#   日本語のテスト名を扱えないため、PATH 上の別の bash で動かす
+# 実際の git 設定に触れないよう、HOME と GIT_CONFIG_GLOBAL をテスト用の一時ディレクトリに向ける
+# hook は shebang のとおり /bin/bash で動く (macOS では bash 3.2)。bats 自体は bash 3.2 だと
+# 日本語のテスト名を扱えないため、PATH 上の別の bash で動かす
 # hook の本文は hook の実行時に展開させるため、単一引用符で渡している
 # 各テストは別のサブシェルで動くため、テストごとの export を「失われる変更」とする指摘は当たらない
 # shellcheck disable=SC2016,SC2030,SC2031
@@ -24,13 +19,11 @@ setup() {
   export GATE_STUB_LOG="$TMP/stub.log"
   export GATE_STUB_ENV_LOG="$TMP/stub-env.log"
 
-  # dotfiles の git/ と同じ配置 (hooks/ の親に設定ファイルがある) を再現する
   mkdir -p "$GATE_DIR" "$STUB_BIN"
   cp -Rp "$BATS_TEST_DIRNAME/../git/hooks" "$GATE_DIR/"
   cp "$BATS_TEST_DIRNAME/../git/gate.gitconfig" "$BATS_TEST_DIRNAME/../git/pre-commit-global.yaml" \
     "$BATS_TEST_DIRNAME/../git/typos-global.toml" "$GATE_DIR/"
 
-  # mise run link と同じリンクを張り、~/.gitconfig から include する
   export HOME="$TMP/home"
   export GIT_CONFIG_GLOBAL="$HOME/.gitconfig"
   export GIT_CONFIG_NOSYSTEM=1
@@ -51,7 +44,6 @@ setup() {
 	allow = always
 EOF
 
-  # スタブ: 呼び出し (引数) と環境 (SKIP / GLOBAL_GATE_HOME / 作業ディレクトリ) をログに残して成功する
   for tool in pre-commit typos shellcheck; do
     cat >"$STUB_BIN/$tool" <<'EOS'
 #!/usr/bin/env bash
@@ -64,7 +56,6 @@ EOS
   : >"$GATE_STUB_ENV_LOG"
   export PATH="$STUB_BIN:$PATH"
 
-  # テスト用リポジトリ (初期コミットは pre-commit を介さずに作る)
   git init -q "$REPO"
   echo "hello" >"$REPO/README.md"
   git -C "$REPO" add README.md
@@ -72,13 +63,11 @@ EOS
   cd "$REPO" || return 1
 }
 
-# 変更を stage する
 stage_change() {
   echo "change" >>README.md
   git add README.md
 }
 
-# ローカル hook (<git-dir>/hooks/<name>) を作る。第 3 引数で git-dir を指定できる (既定は $REPO/.git)
 make_local_hook() {
   local name="$1" body="$2" git_dir="${3:-$REPO/.git}"
   mkdir -p "$git_dir/hooks"
@@ -86,8 +75,7 @@ make_local_hook() {
   chmod +x "$git_dir/hooks/$name"
 }
 
-# hook が使うコマンドと、指定したスタブだけを置いた PATH 用ディレクトリを作る
-# (ランナーに入っている pre-commit / shellcheck 等の影響を受けないように)
+# ランナーに入っている pre-commit / shellcheck 等の影響を受けないようにする
 make_min_path() {
   local dir="$TMP/minbin" cmd
   mkdir -p "$dir"
@@ -101,14 +89,12 @@ make_min_path() {
   echo "$dir"
 }
 
-# bare リポジトリをリモートとして追加する (第 1 引数はリモート名。既定は origin)
 add_remote() {
   local name="${1:-origin}"
   git init -q --bare "$TMP/$name.git"
   git remote add "$name" "$TMP/$name.git"
 }
 
-# リモート (bare リポジトリ) の ref が指す sha を出力する (無ければ何も出力しない)
 remote_sha() {
   local ref="$1" name="${2:-origin}"
   git -C "$TMP/$name.git" rev-parse -q --verify "$ref" || true
@@ -120,7 +106,6 @@ remote_sha() {
   [ "$status" -eq 0 ]
   grep -qx "pre-commit run --config $GATE_DIR/pre-commit-global.yaml" "$GATE_STUB_LOG"
   grep -q "GLOBAL_GATE_HOME=$GATE_DIR " "$GATE_STUB_ENV_LOG"
-  # typos / shellcheck は共通 suite (pre-commit) の中で呼ばれ、直接は呼ばれない
   run ! grep -q "^typos " "$GATE_STUB_LOG"
 }
 
@@ -131,7 +116,6 @@ remote_sha() {
   [ "$status" -eq 0 ]
   grep -qx "local-pre-commit" "$GATE_STUB_LOG"
   grep -q "^pre-commit run --config" "$GATE_STUB_LOG"
-  # ローカル hook がある場合、リポジトリ設定の代わりの実行はしない
   run ! grep -qx "pre-commit run" "$GATE_STUB_LOG"
 }
 
@@ -235,7 +219,6 @@ remote_sha() {
   run git commit -qm wt
   [ "$status" -eq 0 ]
   grep -qx "local-pre-commit" "$GATE_STUB_LOG"
-  # 共通 suite は worktree のルートで実行される
   grep -qx "pre-commit SKIP= GLOBAL_GATE_HOME=$GATE_DIR PWD=$TMP/wt" "$GATE_STUB_ENV_LOG"
 
   : >"$GATE_STUB_LOG"
@@ -256,7 +239,6 @@ remote_sha() {
   sub_git_dir=$(git -C sub rev-parse --absolute-git-dir)
   make_local_hook pre-commit 'echo "super-pre-commit" >>"$GATE_STUB_LOG"'
   make_local_hook pre-commit 'echo "sub-pre-commit" >>"$GATE_STUB_LOG"' "$sub_git_dir"
-  # superproject の opt-out は submodule には効かない
   git config gate.skip true
 
   cd sub || return 1
@@ -307,7 +289,6 @@ remote_sha() {
     git switch -q work
     git branch -q -D "$branch"
   done
-  # HEAD が refs/heads/ の表記ゆれを指す場合もブランチとして扱う
   git update-ref refs/HEADS/main HEAD
   git symbolic-ref HEAD refs/HEADS/main
   run git commit -qm heads-variant
@@ -500,7 +481,6 @@ remote_sha() {
   run git push upstream work:Develop
   [ "$status" -ne 0 ]
   [[ "$output" == *"保護ブランチ (Develop) への push"* ]]
-  # 別のリモートの HEAD は見ない
   add_remote
   git push -q --no-verify origin work~1:refs/heads/develop
   run git push -q origin work:develop
@@ -777,20 +757,17 @@ EOS
   # gitleaks のビルドを避ける (gitleaks の設定は dotfiles 自身と同じで、CI の pre-commit ジョブで動いている)
   export SKIP=gitleaks
 
-  # 構文エラーのまま stage し、作業ツリーだけ直してもコミットは止まる
   printf '#!/bin/bash\nif true; then\n  echo hi\n' >s.sh
   git add s.sh
   printf '#!/bin/bash\nif true; then\n  echo hi\nfi\n' >s.sh
   run git commit -qm broken
   [ "$status" -ne 0 ]
   [[ "$output" == *"shellcheck"*"Failed"* ]]
-  # 未 stage の修正は残る
   grep -qx "fi" s.sh
   git add s.sh
   run git commit -qm fixed
   [ "$status" -eq 0 ]
 
-  # YAML は構文だけを見る (複数文書・独自タグは通し、構文エラーは止める)
   printf 'a: !Ref Foo\n---\nb: 2\n' >multi.yaml
   git add multi.yaml
   run git commit -qm multi-yaml
@@ -803,8 +780,7 @@ EOS
   git rm -q --cached broken.yaml
   rm broken.yaml
 
-  # リポジトリの .typos.toml の許可語は通り、それ以外の誤字は止まる
-  # (このファイル自体が typos に掛かるため、誤字は実行時に組み立てる)
+  # このファイル自体が typos に掛かるため、誤字は実行時に組み立てる
   allowed=$(printf 't%sh' e)
   misspelled=$(printf 'rec%sve' ie)
   printf '[default.extend-words]\n%s = "%s"\n' "$allowed" "$allowed" >.typos.toml
@@ -825,7 +801,6 @@ EOS
   export PRE_COMMIT_HOME="${PRE_COMMIT_HOME:-$ORIG_HOME/.cache/pre-commit}"
   export SKIP=gitleaks,typos,shellcheck
 
-  # 出力やコメント・文字列の中の語は止めない
   printf 'puts "debugger を使わない"\n# binding.pry は消すこと\n' >ok.rb
   printf 'console.log("debugger");\n' >ok.js
   printf 'def f():\n    print("x")\n' >ok.py
@@ -834,8 +809,7 @@ EOS
   run git commit -qm ok
   [ "$status" -eq 0 ]
 
-  # デバッガ呼び出しは言語ごとに止める
-  check_blocked() { # ファイル名 内容 hook の表示名
+  check_blocked() {
     printf '%b' "$2" >"$1"
     git add "$1"
     run git commit -qm "debug $1"

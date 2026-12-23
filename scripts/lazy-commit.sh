@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# nvim/lazy-lock.json の変更だけをコミットして PR を作成する
 set -euo pipefail
-# mise を介さず直接実行されたときは、このファイルの位置からリポジトリのルートを求める
 MISE_PROJECT_ROOT="${MISE_PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 cd "$MISE_PROJECT_ROOT"
 other_changes=$(git status --porcelain --ignore-submodules | grep -v 'nvim/lazy-lock.json' || true)

@@ -1,7 +1,4 @@
 -- nvim-treesitter: treesitter パーサーの管理と、それを使ったハイライト・インデント
--- nvim-treesitter main(rewrite)ブランチ用の設定。
--- highlight / indent は Neovim 本体の機能を FileType autocmd で有効化する方式。
--- 旧 master の incremental_selection(gnn/grn/grc/grm)は main で廃止された。
 local ts = require('nvim-treesitter')
 
 local ensure_installed = {
@@ -9,15 +6,12 @@ local ensure_installed = {
   'python', 'ruby', 'rust', 'sql', 'ssh_config', 'tsx', 'typescript', 'vim', 'vimdoc',
 }
 
--- インストール済みなら no-op。非同期実行なので起動はブロックしない
 ts.install(ensure_installed)
 
---- バッファに highlight / indent を有効化する
 ---@param bufnr number
 ---@param lang string
 local function attach(bufnr, lang)
-  -- 1MB 超のファイルは初回パースが重すぎるためハイライトを無効化
-  -- minified 等の超長行ファイルは1行分のハイライト処理で描画がフリーズするため同様に無効化
+  -- 初回パースが重い巨大ファイルに加え、minified 等の超長行ファイルも 1 行分のハイライト処理で描画がフリーズする
   local name = vim.api.nvim_buf_get_name(bufnr)
   local stat = name ~= '' and vim.uv.fs_stat(name) or nil
   if (stat ~= nil and stat.size > 1024 * 1024) or require('bigfile').has_long_line(bufnr) then
@@ -47,7 +41,6 @@ vim.api.nvim_create_autocmd('FileType', {
     if vim.tbl_contains(ts.get_installed(), lang) then
       attach(ev.buf, lang)
     elseif vim.tbl_contains(ts.get_available(), lang) then
-      -- 旧 auto_install 相当: 未導入パーサーをインストールしてからアタッチ
       ts.install(lang):await(function()
         if vim.api.nvim_buf_is_valid(ev.buf) then
           attach(ev.buf, lang)

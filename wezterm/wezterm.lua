@@ -19,10 +19,9 @@ if wezterm.target_triple:find("darwin") then
 	config.font = wezterm.font_with_fallback({ "JetBrains Mono", "Hiragino Sans" })
 end
 -- use_ime = true は macOS の PressAndHold と競合しキー長押し後に文字入力不能になる
--- (macOS 26.5 以降)。`make macos-defaults` で PressAndHold の無効化が必要
+-- (macOS 26.5 以降)。`mise run macos-defaults` で PressAndHold の無効化が必要
 config.use_ime = true
 config.macos_window_background_blur = 20
--- Windows では WSL2 の Ubuntu を既定のドメインにして、起動時に WSL のホームでシェルを開く
 if wezterm.target_triple:find("windows") then
 	-- ディストリ名は windows/setup.ps1 が WEZTERM_WSL_DISTRO に設定する (未設定なら Ubuntu)
 	local distro = os.getenv("WEZTERM_WSL_DISTRO") or "Ubuntu"
@@ -79,9 +78,7 @@ wezterm.on("format-tab-title", function(tab, _tabs, _panes, _config, _hover, max
 	}
 end)
 
--- マウス選択の完了時にシステムクリップボードへコピーする。
 -- 新しい WezTerm では PrimarySelection 宛てのコピーが macOS で無効なことがあるため Clipboard を明示する。
--- 選択なしのクリック時はリンクを開く
 local act = wezterm.action
 config.mouse_bindings = {}
 for _, streak in ipairs({ 1, 2, 3 }) do
@@ -103,7 +100,6 @@ config.leader = { key = "a", mods = "CTRL", timeout_milliseconds = 2000 }
 local background = require("background")
 config.background = background.default
 
--- 背景透過トグル（LEADER + b で opacity 0.85 ⇄ 1.0 を切り替え）
 -- automatically_reload_config による再評価で状態がリセットされないよう、未設定 (または旧基準値 0.70 が残っている) ときだけ初期化する
 if wezterm.GLOBAL.opacity == nil or wezterm.GLOBAL.opacity == 0.70 then
 	wezterm.GLOBAL.opacity = background.default_opacity
