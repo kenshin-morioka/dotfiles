@@ -1,6 +1,8 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 language: ja-JP
 reviews:
+  path_filters:
+    - "!nvim/lazy-lock.json"
   auto_review:
     enabled: true
     drafts: false
