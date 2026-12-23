@@ -40,9 +40,17 @@ git clone git@github.com:kenshin-morioka/dotfiles.git ~/src/github.com/kenshin-m
 cd ~/src/github.com/kenshin-morioka/dotfiles
 brew install mise
 mise trust --all
+
+# レジストリ設定 (setup が npm / PyPI のパッケージを入れる前に反映する。op の導入は下記)
+op account add --address my.1password.com
+eval "$(op signin --account my.1password.com)"
+mise run pkg-registry-sync   # 成功してから次へ進む
+
 mise run setup
 exec zsh   # 初回はプラグイン取得が終わるまで待つ (Ctrl+C しない)
 ```
+
+`op` は [1Password CLI の公式手順](https://www.1password.dev/cli/get-started/#step-1-install-1password-cli)の Linux → APT で入れる。WSL からは 1Password アプリとの連携が使えないため、上のとおり手動でサインインする (WSL の実機では未検証)。
 
 リポジトリは必ず WSL 側 (`~/src`) に置く。`/mnt/c` 配下に置くと `git` や `node_modules` の操作が遅くなる。
 
@@ -86,6 +94,6 @@ WSL 内で `command -v win32yank.exe` が見つからないときは、PowerShel
 ## 入れないもの・既知の制限
 
 - **Linux で入れないもの**: `bash`・`coreutils` (標準で足りる)、`ollama` (Windows 側に入れる想定)、`ffmpeg`・`imagemagick`・`poppler`・`exiftool`・`fdupes`、`terminal-notifier`、`1password-cli`、`session-manager-plugin` (必要なら手動で入れる)
-- **パッケージマネージャのレジストリ設定**: 生成に `1password-cli` (`op`) が要るため、`op` が無いと `mise run setup` は警告だけ出して続行し、設定は反映されない。`op` を入れてサインインし、`mise run pkg-registry-sync` を実行する
+- **パッケージマネージャのレジストリ設定**: `op` が無い、または未サインインだと、`mise run setup` は警告だけ出して続行し、レジストリ設定とクールダウンなしでパッケージを入れる。手順どおり `setup` の前に `mise run pkg-registry-sync` を成功させておく
 - **`wezterm cli` を使う機能**: `tma`、`claude-worktree-resume-all`、Neovim の `<leader>mp` は WSL 内から Windows の WezTerm を操作できないため動かない可能性が高い
 - **WezTerm の `Ctrl+hjkl`**: WSL ドメインでは前面プロセス名で tmux を判定できず、tmux 内でもペイン移動が WezTerm 側になる可能性がある (推測。未検証)
