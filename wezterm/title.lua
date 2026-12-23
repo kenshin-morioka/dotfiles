@@ -1,8 +1,8 @@
 local wezterm = require("wezterm")
 
-local function BaseName(s)
+local function base_name(path)
 	-- string.gsub は (文字列, 置換回数) の 2 値を返すため括弧で 1 値に絞る
-	return (string.gsub(s, "(.*[/\\])(.*)", "%2"))
+	return (string.gsub(path, "(.*[/\\])(.*)", "%2"))
 end
 
 local function expand_tilde(p)
@@ -50,17 +50,17 @@ local function find_ghq_root_in_gitconfig(path, depth, visited)
 				return expand_tilde(root)
 			end
 		elseif section == "include" then
-			local inc = line:match("^%s*path%s*=%s*(.-)%s*$")
-			if inc and #inc > 0 then
-				table.insert(includes, expand_tilde(inc))
+			local include_path = line:match("^%s*path%s*=%s*(.-)%s*$")
+			if include_path and #include_path > 0 then
+				table.insert(includes, expand_tilde(include_path))
 			end
 		end
 	end
 
-	for _, inc in ipairs(includes) do
-		local r = find_ghq_root_in_gitconfig(inc, depth + 1, visited)
-		if r then
-			return r
+	for _, include_path in ipairs(includes) do
+		local ghq_root = find_ghq_root_in_gitconfig(include_path, depth + 1, visited)
+		if ghq_root then
+			return ghq_root
 		end
 	end
 
@@ -78,9 +78,9 @@ local function resolve_ghq_root()
 		wezterm.home_dir .. "/.gitconfig",
 		wezterm.home_dir .. "/.config/git/config",
 	}) do
-		local r = find_ghq_root_in_gitconfig(path, 0, nil)
-		if r then
-			return r
+		local ghq_root = find_ghq_root_in_gitconfig(path, 0, nil)
+		if ghq_root then
+			return ghq_root
 		end
 	end
 
@@ -103,8 +103,8 @@ end
 
 local M = {}
 
-function M.tab_label(pane)
-	local fallback = BaseName(pane.title)
+function M.tab_title(pane)
+	local fallback = base_name(pane.title)
 	local path = pane_cwd_path(pane)
 	if not path then
 		return fallback
@@ -135,7 +135,7 @@ function M.tab_label(pane)
 end
 
 wezterm.on("format-window-title", function(tab)
-	return BaseName(tab.active_pane.foreground_process_name)
+	return base_name(tab.active_pane.foreground_process_name)
 end)
 
 return M

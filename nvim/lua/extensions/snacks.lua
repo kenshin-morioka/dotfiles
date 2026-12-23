@@ -3,7 +3,7 @@ local snacks = require 'snacks'
 
 -- .env 等を探せるよう gitignore 対象も含めて検索するため、件数が膨らむ依存・生成物はここで除外する
 -- (除外しないと 100 万件を超えるリポジトリがあり、絞り込みが終わらなくなる)
-local exclude = {
+local excluded_globs = {
   'node_modules',
   '**/.claude/worktrees',
   '.pnpm-store',
@@ -17,7 +17,7 @@ local exclude = {
   '**/tmp/cache',
 }
 
-local wo = { winblend = 20 }
+local window_options = { winblend = 20 }
 
 snacks.setup {
   picker = {
@@ -30,10 +30,10 @@ snacks.setup {
           ['<C-x>'] = { 'edit_split', mode = { 'n', 'i' } },
           ['<C-h>'] = { 'toggle_help_input', mode = { 'n', 'i' } },
         },
-        wo = wo,
+        wo = window_options,
       },
-      list = { wo = wo },
-      preview = { wo = wo },
+      list = { wo = window_options },
+      preview = { wo = window_options },
     },
   },
 }
@@ -45,7 +45,7 @@ vim.keymap.set('n', '<leader>ff', function()
     cmd = 'rg', -- fd より列挙が速く、シンボリックリンクを含めない
     hidden = true,
     ignored = true,
-    exclude = exclude,
+    exclude = excluded_globs,
     filter = { cwd = true },
   }
 end)

@@ -50,7 +50,7 @@ else
   pip_conf="$xdg_config/pip/pip.conf"
 fi
 
-entries=(
+template_destinations=(
   "npmrc.tmpl:$HOME/.npmrc"
   "pnpm-rc.tmpl:$pnpm_rc"
   "bunfig.toml.tmpl:$bunfig"
@@ -68,14 +68,14 @@ marker="___PKG_REGISTRY_SYNC_$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')___:"
 bundle_in="$tmp_dir/bundle.tmpl"
 bundle_out="$tmp_dir/bundle.out"
 : >"$bundle_in"
-for entry in "${entries[@]}"; do
-  tmpl="${entry%%:*}"
-  src="$root/pkg-registry/$tmpl"
+for entry in "${template_destinations[@]}"; do
+  template_name="${entry%%:*}"
+  src="$root/pkg-registry/$template_name"
   if [ ! -f "$src" ]; then
     echo "  ❌ 雛形が見つかりません: $src" >&2
     exit 1
   fi
-  printf '%s%s\n' "$marker" "$tmpl" >>"$bundle_in"
+  printf '%s%s\n' "$marker" "$template_name" >>"$bundle_in"
   cat "$src" >>"$bundle_in"
   [ -z "$(tail -c 1 "$src")" ] || printf '\n' >>"$bundle_in"
 done
@@ -96,10 +96,10 @@ awk -v marker="$marker" -v outdir="$tmp_dir" '
 ' "$bundle_out"
 
 failed=0
-for entry in "${entries[@]}"; do
-  tmpl="${entry%%:*}"
+for entry in "${template_destinations[@]}"; do
+  template_name="${entry%%:*}"
   dst="${entry#*:}"
-  rendered="$tmp_dir/$tmpl"
+  rendered="$tmp_dir/$template_name"
   if [ ! -f "$rendered" ]; then
     echo "  ❌ $dst の生成結果が見つかりません" >&2
     failed=1
@@ -154,10 +154,10 @@ elif command -v pip >/dev/null 2>&1; then
   pip_cmd="pip"
 fi
 if [ -n "$pip_cmd" ]; then
-  pip_ver=$("$pip_cmd" --version 2>/dev/null | awk '{print $2}' || true)
-  if [[ "$pip_ver" =~ ^([0-9]+)\.([0-9]+) ]]; then
+  pip_version=$("$pip_cmd" --version 2>/dev/null | awk '{print $2}' || true)
+  if [[ "$pip_version" =~ ^([0-9]+)\.([0-9]+) ]]; then
     if [ "${BASH_REMATCH[1]}" -lt 26 ] || { [ "${BASH_REMATCH[1]}" -eq 26 ] && [ "${BASH_REMATCH[2]}" -lt 1 ]; }; then
-      echo "  ⚠️  $pip_cmd $pip_ver は uploaded-prior-to = P2D に未対応です (pip 26.1+ が必要)" >&2
+      echo "  ⚠️  $pip_cmd $pip_version は uploaded-prior-to = P2D に未対応です (pip 26.1+ が必要)" >&2
     fi
   fi
 fi

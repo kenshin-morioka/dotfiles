@@ -17,7 +17,7 @@ end
 require('hlchunk').setup {
   chunk = {
     enable = true,
-    max_file_size = require('bigfile').size_limit,
+    max_file_size = require('bigfile').size_limit_bytes,
     style = {
       { fg = '#806d9c' },
       { fg = '#c21f30' },

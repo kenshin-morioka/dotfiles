@@ -7,7 +7,7 @@ local Git = require("lazy.manage.git")
 local Process = require("lazy.manage.process")
 local Semver = require("lazy.manage.semver")
 
-local MIN_AGE = 2 * 24 * 60 * 60
+local MIN_AGE_SECONDS = 2 * 24 * 60 * 60
 
 --- 失敗時は呼び出し側で今のコミットに留める (更新しない側に倒す)。git の失敗自体は lazy の fetch 等で表面化する
 ---@return string[]?
@@ -21,12 +21,12 @@ local function git(dir, args)
   end, lines)
 end
 
-local function aged_commit(dir, range, cutoff)
+local function latest_commit_before(dir, range, cutoff)
   local out = git(dir, { "log", "-1", "--first-parent", "--format=%H", "--before=@" .. cutoff, range })
   return out and out[1]
 end
 
-local function aged_version(plugin, cutoff)
+local function latest_version_before(plugin, cutoff)
   local dates = {}
   for _, line in ipairs(git(plugin.dir, { "for-each-ref", "--format=%(refname:strip=2) %(creatordate:unix)", "refs/tags" }) or {}) do
     local tag, date = line:match("^(%S+) (%d+)$")
@@ -59,14 +59,14 @@ function Git.get_target(plugin)
   -- 新規 clone 直後は clone 時点の最新コミットが展開済みで留める先がないため、エラーにして知らせる
   local function keep_current()
     if cloned then
-      error(("公開から %d 日たったコミット・タグがありません"):format(MIN_AGE / 86400))
+      error(("公開から %d 日たったコミット・タグがありません"):format(MIN_AGE_SECONDS / 86400))
     end
     return { branch = target.branch, commit = info.commit }
   end
-  local cutoff = os.time() - MIN_AGE
+  local cutoff = os.time() - MIN_AGE_SECONDS
 
   if target.version then
-    local version = aged_version(plugin, cutoff)
+    local version = latest_version_before(plugin, cutoff)
     if not version then
       return keep_current()
     end
@@ -81,6 +81,6 @@ function Git.get_target(plugin)
     return { branch = target.branch, version = version, tag = version.tag, commit = commit }
   end
 
-  local commit = aged_commit(plugin.dir, cloned and target.commit or "HEAD.." .. target.commit, cutoff)
+  local commit = latest_commit_before(plugin.dir, cloned and target.commit or "HEAD.." .. target.commit, cutoff)
   return commit and { branch = target.branch, commit = commit } or keep_current()
 end

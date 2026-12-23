@@ -3,7 +3,7 @@ local M = {}
 
 -- DiffviewClose 時に neo-tree の close_if_last_window で vim が終了する問題の対策
 -- eventignore で BufEnter/WinEnter を一時的に抑制し、neo-tree の自動クローズを防ぐ
-function M.safe_close()
+function M.close_without_quitting_vim()
   local saved_eventignore = vim.o.eventignore
   vim.o.eventignore = 'all'
 

@@ -28,16 +28,16 @@ done
 self_dir=$(cd -P "$(dirname "$self_path")" && pwd -P)
 gate_home=$(dirname "$self_dir")
 
-gate_block() {
+print_gate_error() {
   echo "共通ゲート: $*" >&2
 }
 
-gate_check_failed() {
-  gate_block "保護ブランチの判定に失敗したため止めました ($*)"
+print_protection_check_failure() {
+  print_gate_error "保護ブランチの判定に失敗したため止めました ($*)"
 }
 
-gate_remote_head_broken() {
-  gate_block "refs/remotes/$1/HEAD を読めないため止めました。git remote set-head $1 -a で直してください"
+print_broken_remote_head() {
+  print_gate_error "refs/remotes/$1/HEAD を読めないため止めました。git remote set-head $1 -a で直してください"
 }
 
 remote_default_branch() {
@@ -104,7 +104,7 @@ check_commit_protection() {
     0) ;;
     1) return 0 ;; # detached HEAD
     *)
-      gate_check_failed "git symbolic-ref HEAD"
+      print_protection_check_failure "git symbolic-ref HEAD"
       return 1
       ;;
   esac
@@ -116,13 +116,13 @@ check_commit_protection() {
     0) ;;
     1) return 0 ;;
     *)
-      gate_check_failed "git rev-parse $head_ref"
+      print_protection_check_failure "git rev-parse $head_ref"
       return 1
       ;;
   esac
 
   remotes=$(git remote) || {
-    gate_check_failed "git remote"
+    print_protection_check_failure "git remote"
     return 1
   }
   [ -n "$remotes" ] || return 0
@@ -137,32 +137,32 @@ check_commit_protection() {
   branch=${head_ref:11}
 
   default_branch=$(remote_default_branch origin) || {
-    gate_remote_head_broken origin
+    print_broken_remote_head origin
     return 1
   }
   if is_protected_branch "$branch" "$default_branch"; then
-    gate_block "保護ブランチ ($branch) では commit できません。作業ブランチを作ってから commit してください (例: git switch -c fix-<内容>)"
+    print_gate_error "保護ブランチ ($branch) では commit できません。作業ブランチを作ってから commit してください (例: git switch -c fix-<内容>)"
     return 1
   fi
 }
 
 check_push_protection() {
-  local remote=$1 rest=$2 default_branch blocked=0 rc line kind branch
+  local remote=$1 remaining_lines=$2 default_branch blocked=0 rc line ref_kind branch
   local local_ref local_sha remote_ref remote_sha
   local nl='
 '
   default_branch=$(remote_default_branch "$remote") || {
-    gate_remote_head_broken "$remote"
+    print_broken_remote_head "$remote"
     return 1
   }
 
   # 1 行ずつ処理する。here document は bash 3.2 だと一時ファイルを使い、作れないと検査が黙って飛ぶため使わない
-  while [ -n "$rest" ]; do
-    line=${rest%%"$nl"*}
-    if [ "$line" = "$rest" ]; then
-      rest=
+  while [ -n "$remaining_lines" ]; do
+    line=${remaining_lines%%"$nl"*}
+    if [ "$line" = "$remaining_lines" ]; then
+      remaining_lines=
     else
-      rest=${rest#*"$nl"}
+      remaining_lines=${remaining_lines#*"$nl"}
     fi
     set -f
     # shellcheck disable=SC2086
@@ -170,7 +170,7 @@ check_push_protection() {
     set +f
     [ "$#" -gt 0 ] || continue
     if [ "$#" -ne 4 ] || ! is_sha "$2" || ! is_sha "$4"; then
-      gate_block "pre-push の入力が想定外の形のため止めました ($line)"
+      print_gate_error "pre-push の入力が想定外の形のため止めました ($line)"
       blocked=1
       continue
     fi
@@ -178,22 +178,22 @@ check_push_protection() {
 
     shopt -s nocasematch
     case $remote_ref in
-      refs/tags/*) kind=tag ;;
-      refs/heads/?*) kind=branch ;;
-      *) kind=other ;;
+      refs/tags/*) ref_kind=tag ;;
+      refs/heads/?*) ref_kind=branch ;;
+      *) ref_kind=other ;;
     esac
     shopt -u nocasematch
-    [ "$kind" != tag ] || continue
+    [ "$ref_kind" != tag ] || continue
 
     # リモートに既にある保護ブランチは、更新も削除も止める。リモートにまだ無い最初の push (新規リポジトリ) は
     # 表記が完全に一致するときだけ通す (Main などは、大文字小文字を区別しないリモートで既存の main を上書きできるため)
-    if [ "$kind" = branch ]; then
+    if [ "$ref_kind" = branch ]; then
       branch=${remote_ref:11}
       if is_protected_branch "$branch" "$default_branch"; then
         if is_zero_sha "$remote_sha" && is_exact_protected_ref "$remote_ref" "$default_branch"; then
           continue
         fi
-        gate_block "保護ブランチ ($branch) への push はできません ($remote_ref の作成・更新・削除)。作業ブランチを push して PR を作ってください"
+        print_gate_error "保護ブランチ ($branch) への push はできません ($remote_ref の作成・更新・削除)。作業ブランチを push して PR を作ってください"
         blocked=1
         continue
       fi
@@ -204,7 +204,7 @@ check_push_protection() {
     fi
     # push の転送は置換オブジェクトを使わないため、--no-replace-objects で生のオブジェクトと親子関係を判定する
     if ! git --no-replace-objects cat-file -e "$remote_sha" 2>/dev/null; then
-      gate_block "リモートの $remote_ref ($remote_sha) が手元に無く、fast-forward か判定できません。git fetch してから push し直してください"
+      print_gate_error "リモートの $remote_ref ($remote_sha) が手元に無く、fast-forward か判定できません。git fetch してから push し直してください"
       blocked=1
       continue
     fi
@@ -213,11 +213,11 @@ check_push_protection() {
     case $rc in
       0) ;;
       1)
-        gate_block "fast-forward でない push (force push) はできません ($local_ref -> $remote_ref)。履歴を書き換えずに commit を足して push してください (main の変更は rebase ではなく git merge origin/main で取り込む)"
+        print_gate_error "fast-forward でない push (force push) はできません ($local_ref -> $remote_ref)。履歴を書き換えずに commit を足して push してください (main の変更は rebase ではなく git merge origin/main で取り込む)"
         blocked=1
         ;;
       *)
-        gate_check_failed "git merge-base --is-ancestor $remote_sha $local_sha"
+        print_protection_check_failure "git merge-base --is-ancestor $remote_sha $local_sha"
         blocked=1
         ;;
     esac
@@ -229,7 +229,7 @@ check_push_protection() {
 common_dir=$(git rev-parse --git-common-dir 2>/dev/null) || {
   case $hook_name in
     pre-commit | pre-merge-commit | pre-applypatch | pre-push)
-      gate_check_failed "git rev-parse --git-common-dir"
+      print_protection_check_failure "git rev-parse --git-common-dir"
       exit 1
       ;;
   esac
@@ -248,12 +248,12 @@ case $hook_name in
   pre-push)
     # 標準入力が閉じていると、下のコマンド置換のパイプが fd 0 になり、cat が自分の書き込み口を待って終わらないため先に確かめる
     if ! { true 3<&0; } 2>/dev/null; then
-      gate_check_failed "標準入力が閉じている"
+      print_protection_check_failure "標準入力が閉じている"
       exit 1
     fi
     # 標準入力はリポジトリ固有の pre-push hook にも同じ内容で渡すため、末尾の改行まで保ったまま読み切る
     push_input=$(cat && echo x) || {
-      gate_check_failed "標準入力の読み込み"
+      print_protection_check_failure "標準入力の読み込み"
       exit 1
     }
     push_input=${push_input%x}

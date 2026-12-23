@@ -5,8 +5,8 @@ property nvimBin : "/opt/homebrew/bin/nvim"
 -- login shell 経由で wezterm を起動して `.zprofile` の PATH を継承させる。
 -- (markdownlint など Homebrew/mise 経由のツールを nvim から呼ぶ際に必要)
 on launchNeovim(cwdPath, fileArgs)
-	set inner to quoted form of weztermBin & " start --always-new-process --cwd " & quoted form of cwdPath & " -- " & quoted form of nvimBin & fileArgs
-	do shell script "/bin/zsh -lc " & quoted form of inner
+	set weztermCommand to quoted form of weztermBin & " start --always-new-process --cwd " & quoted form of cwdPath & " -- " & quoted form of nvimBin & fileArgs
+	do shell script "/bin/zsh -lc " & quoted form of weztermCommand
 end launchNeovim
 
 -- NeoTree がファイルのある階層からツリー展開されるよう、親ディレクトリを cwd にする。

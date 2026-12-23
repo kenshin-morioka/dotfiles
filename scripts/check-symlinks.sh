@@ -42,43 +42,43 @@ while IFS= read -r line; do
   src="${line#*:}"
 
   wildcard=0
-  check="$src"
+  source_path="$src"
   if [ "${src##*/}" = "*" ]; then
     wildcard=1
-    check="."
+    source_path="."
     if [[ "$src" == */* ]]; then
-      check="${src%/*}"
+      source_path="${src%/*}"
     fi
   fi
 
   if [ "$wildcard" -eq 0 ]; then
     sections+=("$section")
     dsts+=("$dst")
-  elif [ -d "$check" ]; then
+  elif [ -d "$source_path" ]; then
     dst_parent=""
     if [[ "$dst" == */* ]]; then
       dst_parent="${dst%/*}/"
     fi
-    for entry in "$check"/*; do
+    for entry in "$source_path"/*; do
       [ -e "$entry" ] || continue
       sections+=("$section")
       dsts+=("${dst_parent}${entry##*/}")
     done
   fi
 
-  case "$check" in
+  case "$source_path" in
     agents | agents/*) continue ;; # submodule (CI では空)
   esac
-  if git check-ignore -q --no-index "$check"; then
+  if git check-ignore -q --no-index "$source_path"; then
     continue
   fi
   if [ "$wildcard" -eq 1 ]; then
-    if [ ! -d "$check" ]; then
-      echo "ERROR: symlinks.txt:$lineno 末尾 * の元がディレクトリではありません (存在しない場合も含む): $check" >&2
+    if [ ! -d "$source_path" ]; then
+      echo "ERROR: symlinks.txt:$lineno 末尾 * の元がディレクトリではありません (存在しない場合も含む): $source_path" >&2
       status=1
     fi
-  elif [ ! -e "$check" ] && [ ! -L "$check" ]; then
-    echo "ERROR: symlinks.txt:$lineno 元ファイルが存在しません: $check" >&2
+  elif [ ! -e "$source_path" ] && [ ! -L "$source_path" ]; then
+    echo "ERROR: symlinks.txt:$lineno 元ファイルが存在しません: $source_path" >&2
     status=1
   fi
 done <symlinks.txt

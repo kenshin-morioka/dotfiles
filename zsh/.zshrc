@@ -80,6 +80,10 @@ fi
   abbr -S tk='tmux kill-session'
   abbr -S tka='tmux kill-server'
   abbr -S tkr='rm -f ~/.local/share/tmux/resurrect/last'
+  abbr -S tm='tmux-attach-select'
+  abbr -S tma='tmux-attach-all-in-wezterm-tabs'
+  abbr -S crb='cargo-run-bin-select'
+  abbr -S cg='cargo-subcommand-select'
 } >> /dev/null
 
 function select-ai-cli() {
@@ -143,56 +147,56 @@ function claude-worktree-resume-all() {
     return 1
   fi
 
-  for wt in "${worktrees[@]}"; do
-    local name="${wt:t}"
-    wezterm cli spawn --new-window --cwd "$PWD/$wt" -- claude --resume
+  for worktree in "${worktrees[@]}"; do
+    local name="${worktree:t}"
+    wezterm cli spawn --new-window --cwd "$PWD/$worktree" -- claude --resume
     echo "Spawned: $name"
   done
 }
 
-function _cargo-project-root() {
-  local proj="$PWD"
-  while [ "$proj" != "/" ] && [ ! -f "$proj/Cargo.toml" ]; do
-    proj="$(dirname "$proj")"
+function _find-cargo-project-dir() {
+  local project_dir="$PWD"
+  while [ "$project_dir" != "/" ] && [ ! -f "$project_dir/Cargo.toml" ]; do
+    project_dir="$(dirname "$project_dir")"
   done
-  if [ ! -f "$proj/Cargo.toml" ]; then
+  if [ ! -f "$project_dir/Cargo.toml" ]; then
     echo "Cargo.toml not found" >&2
     return 1
   fi
-  echo "$proj"
+  echo "$project_dir"
 }
 
-function crb() {
-  local proj
-  proj=$(_cargo-project-root) || return 1
+function cargo-run-bin-select() {
+  local project_dir
+  project_dir=$(_find-cargo-project-dir) || return 1
 
   local targets
-  targets=$(cargo metadata --no-deps --format-version 1 --manifest-path "$proj/Cargo.toml" |
+  targets=$(cargo metadata --no-deps --format-version 1 --manifest-path "$project_dir/Cargo.toml" |
     jq -r '.packages[].targets[] | select(.kind | index("bin")) | .name')
   if [ -z "$targets" ]; then
-    echo "no bin targets in $proj"
+    echo "no bin targets in $project_dir"
     return 1
   fi
 
   local bin
   bin=$(echo "$targets" | fzf --height=40% --reverse --prompt="cargo run --bin> ")
   if [ -n "$bin" ]; then
-    (cd "$proj" && cargo run --bin "$bin")
+    (cd "$project_dir" && cargo run --bin "$bin")
   fi
 }
 
-function cg() {
-  local proj
-  proj=$(_cargo-project-root) || return 1
+function cargo-subcommand-select() {
+  local project_dir
+  project_dir=$(_find-cargo-project-dir) || return 1
 
   local subcmd
   subcmd=$(print -rl -- run build test check clippy fmt doc clean | fzf --height=40% --reverse --prompt="cargo> ")
   if [ -n "$subcmd" ]; then
-    (cd "$proj" && cargo "$subcmd")
+    (cd "$project_dir" && cargo "$subcmd")
   fi
 }
 
-function tm() {
+function tmux-attach-select() {
   if ! command -v tmux &>/dev/null; then
     echo "tmux is not installed"
     return 1
@@ -211,8 +215,8 @@ function tm() {
   [ -n "$session" ] && tmux a -t "$session"
 }
 
-# WezTerm のタブ名 (format.tab_label) は cwd から決まるため、セッションの cwd で起動する
-function tma() {
+# WezTerm のタブ名 (title.tab_title) は cwd から決まるため、セッションの cwd で起動する
+function tmux-attach-all-in-wezterm-tabs() {
   if ! command -v tmux &>/dev/null; then
     echo "tmux is not installed"
     return 1
@@ -255,11 +259,11 @@ add-zsh-hook chpwd chpwd_recent_dirs
 # 通知が無いと Windows 側のディレクトリ (/mnt/c/...) で開き、starship の走査もタイムアウトする。
 # ホスト名は localhost にする ($(hostname) では WSL のパスとして解釈されず / で開いた)
 if [[ -n "$WSL_DISTRO_NAME" ]]; then
-  function osc7-cwd() {
+  function report-cwd-via-osc7() {
     # shellcheck disable=SC1003
     printf '\033]7;file://localhost%s\033\\' "${PWD// /%20}"
   }
-  add-zsh-hook precmd osc7-cwd
+  add-zsh-hook precmd report-cwd-via-osc7
 fi
 
 # shellcheck disable=SC2153

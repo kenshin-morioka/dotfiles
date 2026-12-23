@@ -15,10 +15,10 @@ deps=$(brew deps --formula --full-name --union $formulae | sort)
 outdated=$(brew outdated --formula --json=v2 | jq -r '.formulae[].name' | sort)
 # pin 済みの formula を名指しで brew upgrade すると exit 1 になり setup が止まるため除く
 pinned=$(brew list --formula --pinned | sort)
-targets=$(comm -12 <(echo "$deps") <(echo "$outdated") | comm -23 - <(echo "$pinned"))
-if [ -n "$targets" ]; then
+upgradable_deps=$(comm -12 <(echo "$deps") <(echo "$outdated") | comm -23 - <(echo "$pinned"))
+if [ -n "$upgradable_deps" ]; then
   echo "⬆️  古い依存パッケージを更新中..."
   # brew bundle と同じく確認プロンプトを出さない (setup が [y/n] で止まらないように)
   # shellcheck disable=SC2086
-  HOMEBREW_NO_ASK=1 brew upgrade --formula $targets
+  HOMEBREW_NO_ASK=1 brew upgrade --formula $upgradable_deps
 fi
