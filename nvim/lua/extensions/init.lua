@@ -44,24 +44,10 @@ local plugins = {
     config = function() require 'extensions.nvim-scrollbar' end,
   },
   {
-    'nvim-telescope/telescope.nvim',
-    keys = {
-      '<leader>ff', '<leader>fg'
-    },
-    branch = '0.1.x',
-    config = function() require 'extensions.telescope' end,
-    dependencies = {
-      'nvim-lua/plenary.nvim',
-      'nvim-tree/nvim-web-devicons',
-      { 'nvim-telescope/telescope-fzf-native.nvim', build = 'make' },
-      -- 未入力時に過去に選択したファイルを frecency 順で上位表示する
-      -- 最新 main は select_drop 等 telescope master 前提のため 0.1.x 互換のコミットに固定
-      {
-        'prochri/telescope-all-recent.nvim',
-        commit = 'e437f60ea468268e49ffdc0c9ed7c5ba384e63cf',
-        dependencies = { 'kkharji/sqlite.lua' },
-      },
-    },
+    'folke/snacks.nvim',
+    keys = { '<leader>ff', '<leader>fg' },
+    config = function() require 'extensions.snacks' end,
+    dependencies = { 'nvim-tree/nvim-web-devicons' },
   },
   {
     'nvim-neo-tree/neo-tree.nvim',
@@ -209,7 +195,7 @@ local plugins = {
   {
     'Bekaboo/dropbar.nvim',
     event = { 'BufReadPre', 'BufNewFile' },
-    dependencies = { 'nvim-telescope/telescope-fzf-native.nvim' },
+    dependencies = { { 'nvim-telescope/telescope-fzf-native.nvim', build = 'make' } },
     config = function() require 'extensions.dropbar' end,
   },
   {
