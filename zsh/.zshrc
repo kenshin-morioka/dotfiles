@@ -1,5 +1,9 @@
 # shellcheck shell=bash
 
+# FPATH は export されて入れ子のシェルで重複し、compinit のキャッシュが毎回無効になるため重複を除く
+# shellcheck disable=SC2034
+typeset -U fpath path
+
 umask 022
 limit coredumpsize 0
 
@@ -8,10 +12,8 @@ for brew_bin in /opt/homebrew/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
 done
 unset brew_bin
 export COWPATH="$HOME/.cowsay/cows:${HOMEBREW_PREFIX}/opt/cowsay/share/cowsay/cows"
-eval "$(mise activate zsh)"
 eval "$(direnv hook zsh)"
 eval "$(starship init zsh)"
-eval "$(zoxide init zsh)"
 eval "$(atuin init zsh --disable-up-arrow)"
 
 # EDITOR=nvim だと zsh は viins を既定にし、sheldon で読むプラグインのバインドが emacs キーマップに乗らないため、
@@ -26,6 +28,11 @@ eval "$(sheldon source)"
 
 # zsh-completions の fpath 追加より後に置く必要がある
 autoload -Uz compinit && compinit
+
+# mise は compinit が未実行だと自分で実行し、fpath が揃う前のキャッシュを書くため compinit より後に置く。
+# zoxide は compinit の後でないと z の補完を登録しない
+eval "$(mise activate zsh)"
+eval "$(zoxide init zsh)"
 
 alias ls='eza --group-directories-first'
 alias cat='bat --paging=never'
