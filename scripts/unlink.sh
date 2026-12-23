@@ -16,7 +16,9 @@ echo "❌ シンボリックリンクを削除中..."
     [ -d "$dst_dir" ] || continue
     for entry in "$dst_dir"/*; do
       [ -L "$entry" ] || continue
-      if [ "$(readlink "$entry")" = "$src_dir/${entry##*/}" ]; then
+      # doctor.sh と同じく、同じ実体を指す別表記のリンク (相対パス等) も削除対象にする
+      target="$src_dir/${entry##*/}"
+      if [ "$(readlink "$entry")" = "$target" ] || [ "$entry" -ef "$target" ]; then
         rm "$entry"
         echo "  リンク削除: $entry"
       fi

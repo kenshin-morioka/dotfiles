@@ -201,7 +201,7 @@ run = '''
 # MCP サーバー (正本は agents/mcp/servers.json)
 #
 [tasks.mcp-sync]
-description = "MCP サーバー定義を Claude Code (user スコープ) と Codex に反映 (--dry-run で表示のみ)"
+description = "MCP サーバー定義を Claude Code (user スコープ)・Codex・Antigravity CLI に反映 (--dry-run で表示のみ)"
 usage = 'flag "--dry-run" help="変更内容を表示するだけで反映しない"'
 quiet = true
 run = 'bash "$MISE_PROJECT_ROOT/scripts/mcp-sync.sh" ${usage_dry_run:+--dry-run}'

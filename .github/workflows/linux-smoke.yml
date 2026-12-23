@@ -81,6 +81,54 @@ jobs:
           set -euo pipefail
           mise run unlink
           [ ! -L "$HOME/.zshrc" ] || { echo "NG: unlink 後も .zshrc が残っています"; exit 1; }
+          # ワイルドカード行で同じ実体を指す相対リンクは削除され、別実体のリンクは残ること
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          mkdir -p "$tmp/repo/agents/skills/sample" "$tmp/repo/scripts" "$tmp/home/.claude/skills" "$tmp/other"
+          cp scripts/list-symlinks.sh scripts/platform.sh "$tmp/repo/scripts/"
+          printf '.claude/skills/*:agents/skills/*\n' > "$tmp/repo/symlinks.txt"
+          ln -s "../../../repo/agents/skills/sample" "$tmp/home/.claude/skills/sample"
+          ln -s "$tmp/other" "$tmp/home/.claude/skills/other"
+          HOME="$tmp/home" MISE_PROJECT_ROOT="$tmp/repo" bash scripts/unlink.sh
+          [ ! -L "$tmp/home/.claude/skills/sample" ] || { echo "NG: 別表記の相対リンクが削除されませんでした"; exit 1; }
+          [ -L "$tmp/home/.claude/skills/other" ] || { echo "NG: 別実体のリンクが誤って削除されました"; exit 1; }
+
+      - name: Verify claude-json-migrate on Linux
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          pid=""
+          trap '[ -n "$pid" ] && kill "$pid" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+          mkdir -p "$tmp/repo" "$tmp/home" "$tmp/bin"
+          printf '{"ok":true}\n' > "$tmp/repo/claude.json"
+          ln -s "$tmp/repo/claude.json" "$tmp/home/.claude.json"
+          # Linux の pgrep -x は /proc/<pid>/comm を見る。shebang 付きスクリプトはファイル名が comm になる
+          # (uutils coreutils のマルチコールバイナリ回避のため sleep をリネームコピーしない)
+          cat <<'EOF' > "$tmp/bin/claude"
+          #!/bin/sh
+          sleep 30 &
+          child=$!
+          trap 'kill "$child" 2>/dev/null || true; exit 0' TERM INT
+          wait "$child"
+          EOF
+          chmod +x "$tmp/bin/claude"
+          "$tmp/bin/claude" &
+          pid=$!
+          sleep 0.2
+          kill -0 "$pid" || { echo "NG: ダミーの claude プロセスが起動していません"; exit 1; }
+          out=""
+          if out=$(HOME="$tmp/home" MISE_PROJECT_ROOT="$tmp/repo" bash scripts/claude-json-migrate.sh 2>&1); then
+            echo "NG: claude 実行中なのに移行が成功してしまいました"
+            exit 1
+          fi
+          echo "$out" | grep -q "実行中の Claude Code があるため中止しました" || { echo "NG: 想定外のエラーで失敗しました: $out"; exit 1; }
+          [ -L "$tmp/home/.claude.json" ] || { echo "NG: 中止されたのにリンクが変更されました"; exit 1; }
+          kill "$pid"
+          wait "$pid" || true
+          pid=""
+          HOME="$tmp/home" MISE_PROJECT_ROOT="$tmp/repo" bash scripts/claude-json-migrate.sh
+          [ ! -L "$tmp/home/.claude.json" ] && [ -f "$tmp/home/.claude.json" ] || { echo "NG: 実ファイルに移行されませんでした"; exit 1; }
+          [ ! -e "$tmp/repo/claude.json" ] || { echo "NG: 移行後に元ファイルが残っています"; exit 1; }
 
       - name: Brewfile has no cask on Linux
         run: |
