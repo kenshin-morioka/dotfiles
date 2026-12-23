@@ -86,5 +86,6 @@ WSL 内で `command -v win32yank.exe` が見つからないときは、PowerShel
 ## 入れないもの・既知の制限
 
 - **Linux で入れないもの**: `bash`・`coreutils` (標準で足りる)、`ollama` (Windows 側に入れる想定)、`ffmpeg`・`imagemagick`・`poppler`・`exiftool`・`fdupes`、`terminal-notifier`、`1password-cli`、`session-manager-plugin` (必要なら手動で入れる)
+- **パッケージマネージャのレジストリ設定**: 生成に `1password-cli` (`op`) が要るため、`op` が無いと `mise run setup` は警告だけ出して続行し、設定は反映されない。`op` を入れてサインインし、`mise run pkg-registry-sync` を実行する
 - **`wezterm cli` を使う機能**: `tma`、`claude-worktree-resume-all`、Neovim の `<leader>mp` は WSL 内から Windows の WezTerm を操作できないため動かない可能性が高い
 - **WezTerm の `Ctrl+hjkl`**: WSL ドメインでは前面プロセス名で tmux を判定できず、tmux 内でもペイン移動が WezTerm 側になる可能性がある (推測。未検証)

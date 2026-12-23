@@ -22,6 +22,15 @@
 - macOS 専用のパッケージは `homebrew/Brewfile` の `if OS.mac?` で分ける。Brewfile に追記するときは、macOS 専用かどうかを確認する
 - Windows ホスト側のアプリ (WezTerm 等) だけは winget で管理し、宣言は `windows/winget.json` に置く。詳細は [WINDOWS.md](WINDOWS.md)
 
+## レジストリとクールダウン
+
+npm・pnpm・bun・uv・pip は、ガード付きレジストリを通し、公開から 2 日以上たった版だけを入れる。
+
+- 設定の雛形は `pkg-registry/`、トークンの正本は 1Password。`mise run pkg-registry-sync` で各ツールの設定ファイルを生成する（`mise run setup` に含まれる）
+- 生成先のファイルは上書きされるため、設定を変えるときは雛形を編集する
+- トークンを更新したら `mise run pkg-registry-sync` を再実行する
+- `mise/config.toml` の `npm:` パッケージは `latest` にせず、公開から 2 日以上たった版に固定する
+
 ## やらないこと
 
 - **Homebrew で言語ランタイムを入れない**: `brew upgrade` で勝手に上がり、プロジェクトごとに切り替えられないため
