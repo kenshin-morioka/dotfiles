@@ -43,7 +43,7 @@ Windows は WSL2 (Ubuntu + Linuxbrew) で動かします。手順は [docs/WINDO
 
 ## マシンローカル設定
 
-マシン固有の設定は git 追跡外のファイルに置きます。リンク対象のファイルをリポジトリ配下に新規作成した場合は、作成後に `mise run link` を実行します。
+マシン固有の設定は git 追跡外のファイルに置きます。リンク対象のファイルをリポジトリ配下に新規作成した場合は、作成後に `mise run link` を実行します。ホーム側に実ファイルが既にある場合は、先に内容をリポジトリ配下のファイルへ移します（そのまま実行すると、実ファイルは `~/.local/state/dotfiles/backup/` に退避され、読み込まれなくなります）。
 
 - `zsh/.zshrc.local`（`~/.zshrc.local` にリンク）
 - `git/.gitconfig.local`（`~/.gitconfig.local` にリンク。Git のユーザー情報）
