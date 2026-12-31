@@ -3,7 +3,9 @@ set -euo pipefail
 MISE_PROJECT_ROOT="${MISE_PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 echo "🍺 パッケージをインストール中..."
 brewfile="$MISE_PROJECT_ROOT/homebrew/Brewfile"
-brew bundle --file="$brewfile"
+# WezTerm の中で setup を実行しても、WezTerm の更新でアプリが終了して setup が止まらないようにする
+# (起動中の WezTerm には再起動時に反映される)
+HOMEBREW_NO_UPGRADE_QUIT_CASKS=1 brew bundle --file="$brewfile"
 # brew bundle は Brewfile 記載のパッケージしか更新しない。依存ライブラリ (llhttp 等) だけが先に上がり
 # 依存する側 (libgit2 等) が古いまま残ると dyld: Library not loaded で sheldon 等が動かなくなるため、依存も更新する
 formulae=$(brew bundle list --formula --file="$brewfile")
