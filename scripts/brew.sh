@@ -6,6 +6,17 @@ brewfile="$MISE_PROJECT_ROOT/homebrew/Brewfile"
 # WezTerm の中で setup を実行しても、WezTerm の更新でアプリが終了して setup が止まらないようにする
 # (起動中の WezTerm には再起動時に反映される)
 HOMEBREW_NO_UPGRADE_QUIT_CASKS=1 brew bundle --file="$brewfile"
+# version :latest の cask は brew bundle の既定では更新されない。pi のヘッダーのミドナは
+# WezTerm 20250208 以降の nightly が自前で描くオクタント (U+1CD00〜) に依存するため、最新へ更新する
+if [ "$(uname -s)" = Darwin ]; then
+  HOMEBREW_NO_UPGRADE_QUIT_CASKS=1 HOMEBREW_NO_ASK=1 brew upgrade -q --cask --greedy-latest wezterm@nightly
+  wezterm_version=$(wezterm --version 2>/dev/null | awk '{print $2}' || true)
+  wezterm_date="${wezterm_version%%-*}"
+  if [[ ! "$wezterm_date" =~ ^[0-9]{8}$ ]] || ((wezterm_date < 20250208)); then
+    echo "❌ WezTerm を 20250208 以降の nightly に更新できませんでした (${wezterm_version:-unknown})" >&2
+    exit 1
+  fi
+fi
 # brew bundle は Brewfile 記載のパッケージしか更新しない。依存ライブラリ (llhttp 等) だけが先に上がり
 # 依存する側 (libgit2 等) が古いまま残ると dyld: Library not loaded で sheldon 等が動かなくなるため、依存も更新する
 formulae=$(brew bundle list --formula --file="$brewfile")

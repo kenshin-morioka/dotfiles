@@ -79,9 +79,7 @@ brew "ollama" if OS.mac? # WSL では Windows 側に入れる想定のため不�
 cask "claude-code" if OS.mac?
 cask "codex" if OS.mac?
 cask "session-manager-plugin" if OS.mac? # 要sudo権限での手動インストール
-# version :latest は通常の brew bundle では更新されないため greedy で更新する。
-# 古い nightly はフォントにないオクタント (U+1CD00〜) を描けず、pi のヘッダーのミドナが豆腐になる
-cask "wezterm@nightly", greedy: true if OS.mac?
+cask "wezterm@nightly" if OS.mac?
 brew "vite-plus"
 cask "1password-cli" if OS.mac?
 brew "leaf-markdown-viewer"
